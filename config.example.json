@@ -4,6 +4,7 @@
     "min_points": 0.10,
     "spread_f": 1.5,
     "same_day_cutoff_hour": 11,
+    "max_gap": 0.35,
     "cities": {
       "NYC": {"series": "KXHIGHNY", "lat": 40.7789, "lon": -73.9692, "tz": "America/New_York", "bias": 0.0}
     }

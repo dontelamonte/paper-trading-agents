@@ -27,7 +27,12 @@ def run(ledger, config, kalshi=None, member_fetch=fetch_member_highs, now=None):
     min_points = wc.get("min_points", 0.10)
     spread = wc.get("spread_f", 1.5)
     cutoff_hour = wc.get("same_day_cutoff_hour", 11)
-    report = {"settled": [], "opened": [], "skipped": []}
+    # A model far above a liquid market price usually means the model is miscalibrated
+    # (gridded forecasts often run cold or warm at a given station). Those cases are
+    # recorded to the watch list instead of bet, until bias is calibrated.
+    max_gap = wc.get("max_gap", 0.35)
+    watch_path = wc.get("watch_path", "data/weather_watch.csv")
+    report = {"settled": [], "opened": [], "skipped": [], "watch": []}
 
     report["settled"] = settle_kalshi(ledger, STRATEGY, kalshi)
 
@@ -62,6 +67,10 @@ def run(ledger, config, kalshi=None, member_fetch=fetch_member_highs, now=None):
                     continue
                 if not has_edge(p, b.yes_ask, min_ratio=min_ratio, min_points=min_points):
                     continue
+                if p - b.yes_ask > max_gap:
+                    report["watch"].append((today, b.ticker, round(p, 4), b.yes_ask))
+                    report["skipped"].append(f"{b.ticker}: model {p:.0%} vs ask {b.yes_ask:.2f} too far apart, added to watch list")
+                    continue
                 allowed = book.allowed_cost(group, today)
                 n = stake_contracts(allowed, b.yes_ask, taker_fee)
                 if n <= 0:
@@ -76,4 +85,18 @@ def run(ledger, config, kalshi=None, member_fetch=fetch_member_highs, now=None):
                 ))
                 report["opened"].append(t)
     ledger.save()
+    if report["watch"] and watch_path:
+        _append_watch(watch_path, report["watch"])
     return report
+
+
+def _append_watch(path, rows):
+    import csv
+    import os
+    new = not os.path.exists(path)
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path, "a", newline="") as fh:
+        w = csv.writer(fh)
+        if new:
+            w.writerow(["date", "ticker", "model_prob", "ask"])
+        w.writerows(rows)
