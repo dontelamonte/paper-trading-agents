@@ -56,3 +56,17 @@ Shorts are simulated (Binance.US is spot only) and credit an estimated daily fun
 3. **Fees.** Kalshi taker fee is `0.07 x contracts x P x (1 - P)`, rounded up to the cent; maker orders are free on most markets. The paper fills assume you take the ask.
 
 Not financial or tax advice.
+
+## Dashboard
+
+See everything on one page:
+
+```
+python -m paper_agents dashboard
+```
+
+This builds `data/dashboard.html` from your trade log and opens it in your browser. It shows total P&L, a card per agent with a health check (red if a run failed or hasn't run in 26 hours), a P&L chart, open positions, calibration (is the model's 30% really 30%?), the weather watch list and recent trades. The page refreshes itself every 5 minutes, so to keep it current, add `--no-open` to your cron schedule after the agent runs:
+
+```
+*/30 * * * * cd ~/paper-trading-agents && .venv/bin/python -m paper_agents dashboard --no-open
+```

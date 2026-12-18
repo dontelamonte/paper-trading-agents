@@ -1,4 +1,4 @@
-"""Command line: python -m paper_agents {weather|btc|data-release|summary|export} [--config config.json]"""
+"""Command line: python -m paper_agents {weather|btc|data-release|summary|export|inspect|dashboard} [--config config.json]"""
 import argparse
 import csv
 import json
@@ -7,7 +7,11 @@ import sys
 
 from .core.http import DataError
 from .core.ledger import LOG_COLUMNS, Ledger
+from .runlog import record_run
 from .summary import calibration, summarize
+
+
+AGENT_COMMANDS = ("weather", "btc", "data-release")
 
 
 def load_config(path):
@@ -19,7 +23,8 @@ def load_config(path):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="paper_agents")
-    ap.add_argument("command", choices=["weather", "btc", "data-release", "summary", "export", "inspect"])
+    ap.add_argument("command", choices=["weather", "btc", "data-release", "summary", "export", "inspect", "dashboard"])
+    ap.add_argument("--no-open", action="store_true", help="dashboard: write the file without opening a browser")
     ap.add_argument("ticker", nargs="?", help="market ticker for inspect")
     ap.add_argument("--config", default="config.json")
     ap.add_argument("--data-dir", default="data")
@@ -49,6 +54,13 @@ def main(argv=None):
                       f"{s['open']} open (${s['open_cost']:.2f})")
             for row in calibration(ledger):
                 print(f"  model {row['bin']}: {row['bets']} bets, avg model {row['avg_model']:.1%}, hit {row['hit_rate']:.1%}")
+        elif args.command == "dashboard":
+            from .dashboard import write_dashboard
+            path = write_dashboard(ledger, args.data_dir, config)
+            print(f"dashboard written to {path}")
+            if not args.no_open:
+                import webbrowser
+                webbrowser.open("file://" + os.path.abspath(path))
         elif args.command == "inspect":
             _inspect(args.ticker, config)
         elif args.command == "export":
@@ -57,7 +69,11 @@ def main(argv=None):
             w.writerows(ledger.export_log_rows())
     except DataError as exc:
         print(f"KILL SWITCH: data problem, no trades made. {exc}", file=sys.stderr)
+        if args.command in AGENT_COMMANDS:
+            record_run(args.data_dir, args.command, False, str(exc))
         return 2
+    if args.command in AGENT_COMMANDS:
+        record_run(args.data_dir, args.command, True)
     return 0
 
 
