@@ -5,8 +5,15 @@
     "spread_f": 1.5,
     "same_day_cutoff_hour": 11,
     "max_gap": 0.35,
+    "require_calibration": true,
     "cities": {
-      "NYC": {"series": "KXHIGHNY", "lat": 40.7789, "lon": -73.9692, "tz": "America/New_York", "bias": 0.0}
+      "NYC": {"series": "KXHIGHNY", "lat": 40.7789, "lon": -73.9692, "tz": "America/New_York", "nws_cli": "NYC"},
+      "CHI": {"series": "KXHIGHCHI", "lat": 41.7861, "lon": -87.7522, "tz": "America/Chicago", "nws_cli": "MDW"},
+      "MIA": {"series": "KXHIGHMIA", "lat": 25.7881, "lon": -80.3169, "tz": "America/New_York", "nws_cli": "MIA"},
+      "AUS": {"series": "KXHIGHAUS", "lat": 30.1831, "lon": -97.6799, "tz": "America/Chicago", "nws_cli": "AUS"},
+      "LAX": {"series": "KXHIGHLAX", "lat": 33.9382, "lon": -118.3866, "tz": "America/Los_Angeles", "nws_cli": "LAX"},
+      "DEN": {"series": "KXHIGHDEN", "lat": 39.8466, "lon": -104.6562, "tz": "America/Denver", "nws_cli": "DEN"},
+      "PHL": {"series": "KXHIGHPHIL", "lat": 39.8683, "lon": -75.2311, "tz": "America/New_York", "nws_cli": "PHL"}
     }
   },
   "weather_risk": {"account_size": 1000, "max_stake": 20, "max_open_pct": 0.15, "max_open_per_group": 60, "daily_loss_stop_pct": 0.02},

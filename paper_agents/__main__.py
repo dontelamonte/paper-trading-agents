@@ -23,7 +23,8 @@ def load_config(path):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="paper_agents")
-    ap.add_argument("command", choices=["weather", "btc", "data-release", "summary", "export", "inspect", "dashboard"])
+    ap.add_argument("command", choices=["weather", "btc", "data-release", "summary", "export", "inspect", "dashboard",
+                                        "calibrate", "check-cities"])
     ap.add_argument("--no-open", action="store_true", help="dashboard: write the file without opening a browser")
     ap.add_argument("ticker", nargs="?", help="market ticker for inspect")
     ap.add_argument("--config", default="config.json")
@@ -35,8 +36,24 @@ def main(argv=None):
     try:
         if args.command == "weather":
             from .weather.agent import run
-            rep = run(ledger, config)
+            rep = run(ledger, config, forecast_log=os.path.join(args.data_dir, "weather_forecasts.csv"),
+                      bias_path=os.path.join(args.data_dir, "weather_bias.json"))
             _print_pm(rep)
+            if rep.get("recorded"):
+                print(f"recorded {rep['recorded']} forecasts for calibration")
+        elif args.command == "calibrate":
+            from .weather.agent import DEFAULT_CITIES
+            from .weather.calibrate import calibrate
+            res = calibrate(config.get("weather", {}).get("cities", DEFAULT_CITIES),
+                            forecast_path=os.path.join(args.data_dir, "weather_forecasts.csv"),
+                            bias_path=os.path.join(args.data_dir, "weather_bias.json"))
+            for city, r in res.items():
+                if city.startswith("_"):
+                    continue
+                extra = f"bias {r['bias']:+.1f}F, spread {r['spread']:.1f}F" if r["status"] == "ok" else r["status"]
+                print(f"{city}: {r['days']} days compared, {extra}")
+        elif args.command == "check-cities":
+            _check_cities(config)
         elif args.command == "data-release":
             from .data_release.agent import run
             rep = run(ledger, config)
@@ -95,7 +112,31 @@ def _inspect(ticker, config):
         day = event_date(b.event_ticker)
         m = sorted(fetch_member_highs(city["lat"], city["lon"], day, city["tz"]))
         print(f"forecast {day}: {len(m)} members, min {m[0]:.1f}F, median {m[len(m)//2]:.1f}F, max {m[-1]:.1f}F")
-        print(f"model probability: {bracket_probability(m, b, bias=city.get('bias', 0.0)):.1%}")
+        from .weather.calibrate import load_bias
+        name = next(k for k, v in config.get("weather", {}).get("cities", DEFAULT_CITIES).items() if v is city)
+        cal = load_bias().get(name)
+        bias = cal["bias"] if cal else city.get("bias", 0.0)
+        spread = cal["spread"] if cal else 1.5
+        print(f"model probability: {bracket_probability(m, b, bias=bias, spread=spread):.1%} "
+              f"(bias {bias:+.1f}F, {'calibrated' if cal else 'not calibrated yet'})")
+
+
+def _check_cities(config):
+    """Print each configured series' settlement rule so the station can be confirmed."""
+    from .core.http import get_json
+    from .core.kalshi import BASE_URL
+    from .weather.agent import DEFAULT_CITIES
+    for city, c in config.get("weather", {}).get("cities", DEFAULT_CITIES).items():
+        try:
+            data = get_json(f"{BASE_URL}/markets", params={"series_ticker": c["series"], "status": "open", "limit": 1})
+        except DataError as exc:
+            print(f"{city} ({c['series']}): error {exc}")
+            continue
+        mk = (data.get("markets") or [None])[0]
+        if not mk:
+            print(f"{city} ({c['series']}): NO OPEN MARKETS, check the series ticker")
+            continue
+        print(f"{city} ({c['series']}, NWS {c.get('nws_cli')}): {mk.get('rules_primary')}")
 
 
 def _print_pm(rep):

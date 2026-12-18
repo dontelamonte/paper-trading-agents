@@ -26,10 +26,23 @@ python -m paper_agents weather
 Run on a schedule with cron (`crontab -e`), adjusting the path:
 
 ```
-0 8,10 * * *  cd ~/paper-trading-agents && .venv/bin/python -m paper_agents weather      >> data/weather.log 2>&1
+0 8,10,14,18 * * * cd ~/paper-trading-agents && .venv/bin/python -m paper_agents weather   >> data/weather.log 2>&1
+15 9 * * *    cd ~/paper-trading-agents && .venv/bin/python -m paper_agents calibrate    >> data/weather.log 2>&1
 30 10 * * *   cd ~/paper-trading-agents && .venv/bin/python -m paper_agents data-release >> data/release.log 2>&1
 5 20 * * *    cd ~/paper-trading-agents && .venv/bin/python -m paper_agents btc          >> data/btc.log 2>&1
 ```
+
+Your Mac has to be awake for cron to run. If it sleeps at night, the morning run catches up, but the 8 PM BTC run is skipped on nights the lid is closed. A small always-on server fixes that later.
+
+## Weather calibration
+
+Forecast models often run a few degrees warm or cold at the exact station Kalshi settles on (Central Park, Chicago Midway, and so on). So each city starts in **watch only** mode:
+
+1. Every weather run saves the next day's forecast to `data/weather_forecasts.csv`.
+2. `python -m paper_agents calibrate` pulls each station's official high from the National Weather Service daily climate report (the same source Kalshi settles on) and compares it with the saved forecast.
+3. After 7 days of comparisons, the city gets a measured bias and spread in `data/weather_bias.json` and starts paper betting with them.
+
+`python -m paper_agents check-cities` prints each city's settlement rule from Kalshi so you can confirm the station and coordinates. To bet before calibration anyway, set `"require_calibration": false` in config.json.
 
 ## How each agent decides
 

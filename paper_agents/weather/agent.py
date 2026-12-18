@@ -8,16 +8,26 @@ from ..core.kalshi import KalshiClient, taker_fee
 from ..core.ledger import Trade
 from ..core.risk import RiskBook, RiskLimits
 from ..core.settle import settle_kalshi
+from .calibrate import load_bias, record_forecast
 from .model import bracket_probability, event_date, fetch_member_highs
 
 STRATEGY = "7. Prediction markets (Jev)"
 DEFAULT_CITIES = {
-    # Coordinates are the resolving station; confirm the station in each market's rules.
-    "NYC": {"series": "KXHIGHNY", "lat": 40.7789, "lon": -73.9692, "tz": "America/New_York", "bias": 0.0},
+    # Coordinates are each market's settlement station. Confirm with
+    # `python -m paper_agents check-cities`, which prints every series' rules.
+    # nws_cli is the National Weather Service climate report code used for calibration.
+    "NYC": {"series": "KXHIGHNY", "lat": 40.7789, "lon": -73.9692, "tz": "America/New_York", "nws_cli": "NYC"},
+    "CHI": {"series": "KXHIGHCHI", "lat": 41.7861, "lon": -87.7522, "tz": "America/Chicago", "nws_cli": "MDW"},
+    "MIA": {"series": "KXHIGHMIA", "lat": 25.7881, "lon": -80.3169, "tz": "America/New_York", "nws_cli": "MIA"},
+    "AUS": {"series": "KXHIGHAUS", "lat": 30.1831, "lon": -97.6799, "tz": "America/Chicago", "nws_cli": "AUS"},
+    "LAX": {"series": "KXHIGHLAX", "lat": 33.9382, "lon": -118.3866, "tz": "America/Los_Angeles", "nws_cli": "LAX"},
+    "DEN": {"series": "KXHIGHDEN", "lat": 39.8466, "lon": -104.6562, "tz": "America/Denver", "nws_cli": "DEN"},
+    "PHL": {"series": "KXHIGHPHIL", "lat": 39.8683, "lon": -75.2311, "tz": "America/New_York", "nws_cli": "PHL"},
 }
 
 
-def run(ledger, config, kalshi=None, member_fetch=fetch_member_highs, now=None):
+def run(ledger, config, kalshi=None, member_fetch=fetch_member_highs, now=None,
+        forecast_log="data/weather_forecasts.csv", bias_path="data/weather_bias.json"):
     kalshi = kalshi or KalshiClient()
     wc = config.get("weather", {})
     limits = RiskLimits(**config.get("weather_risk", {"max_stake": 20, "max_open_per_group": 60}))
@@ -32,7 +42,11 @@ def run(ledger, config, kalshi=None, member_fetch=fetch_member_highs, now=None):
     # recorded to the watch list instead of bet, until bias is calibrated.
     max_gap = wc.get("max_gap", 0.35)
     watch_path = wc.get("watch_path", "data/weather_watch.csv")
-    report = {"settled": [], "opened": [], "skipped": [], "watch": []}
+    # Until a city has enough settled days to measure its bias, only watch, never bet,
+    # unless require_calibration is turned off in config.
+    require_cal = wc.get("require_calibration", True)
+    learned = load_bias(bias_path) if bias_path else {}
+    report = {"settled": [], "opened": [], "skipped": [], "watch": [], "recorded": 0}
 
     report["settled"] = settle_kalshi(ledger, STRATEGY, kalshi)
 
@@ -60,9 +74,17 @@ def run(ledger, config, kalshi=None, member_fetch=fetch_member_highs, now=None):
             except DataError as exc:
                 report["skipped"].append(f"{ev}: forecast error ({exc})")
                 continue
+            if forecast_log and record_forecast(city, day, members, today, forecast_log):
+                report["recorded"] += 1
+            cal = learned.get(city)
+            if require_cal and not cal:
+                report["skipped"].append(f"{ev}: {city} not calibrated yet, forecast recorded only")
+                continue
+            bias = cal["bias"] if cal else c.get("bias", 0.0)
+            city_spread = cal["spread"] if cal and cal.get("spread") else spread
             group = ev
             for b in evb:
-                p = bracket_probability(members, b, bias=c.get("bias", 0.0), spread=spread)
+                p = bracket_probability(members, b, bias=bias, spread=city_spread)
                 if any(t.market_ticker == b.ticker for t in ledger.open_trades(STRATEGY)):
                     continue
                 if not has_edge(p, b.yes_ask, min_ratio=min_ratio, min_points=min_points):

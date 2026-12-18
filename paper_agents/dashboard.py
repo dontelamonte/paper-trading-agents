@@ -201,6 +201,26 @@ def build_html(ledger, data_dir, config):
         for r in rows[-20:][::-1]:
             watch.append([_esc(r["date"]), _esc(r["ticker"]), f'{float(r["model_prob"]):.0%}', f'{float(r["ask"]):.2f}'])
 
+    citycal = []
+    bp = os.path.join(data_dir, "weather_bias.json")
+    fp = os.path.join(data_dir, "weather_forecasts.csv")
+    recorded = {}
+    if os.path.exists(fp):
+        with open(fp, newline="") as fh:
+            for r in csv.DictReader(fh):
+                recorded[r["city"]] = recorded.get(r["city"], 0) + 1
+    learned = {}
+    if os.path.exists(bp):
+        import json
+        with open(bp) as fh:
+            learned = {k: v for k, v in json.load(fh).items() if not k.startswith("_")}
+    for city in sorted(set(recorded) | set(learned)):
+        r = learned.get(city, {})
+        ok = r.get("status") == "ok"
+        citycal.append([_esc(city), str(recorded.get(city, 0)), str(r.get("days", 0)),
+                        f'{r["bias"]:+.1f}°F' if ok else "",
+                        "Betting" if ok else _esc(r.get("status", "Not calibrated yet"))])
+
     alert = ""
     if problems:
         alert = '<div class="alert"><strong>Needs attention</strong><ul>' + "".join(
@@ -245,6 +265,7 @@ svg{{width:100%;height:auto}}.grid{{stroke:var(--line)}}.zero{{stroke:var(--mute
  <div><h2>Calibration (prediction bets)</h2><div class="panel">{_table(["Model said", "Bets", "Avg model", "Actual hit rate", "Verdict"], cal, "Shows once bets settle. Aim for 50+ before judging.")}</div></div>
  <div><h2>Weather watch list</h2><div class="panel">{_table(["Date", "Market", "Model", "Ask"], watch, "Nothing flagged. Big model vs market gaps show up here.")}</div></div>
 </div>
+<h2>Weather calibration by city</h2><div class="panel">{_table(["City", "Forecasts saved", "Days checked", "Bias", "Status"], citycal, "Starts after the first weather run. A city bets once 7 days are checked.")}</div>
 <h2>Recent closed trades</h2><div class="panel">{_table(["Agent", "Asset / market", "Side", "Opened", "Closed", "Net"], recent, "No closed trades yet.")}</div>
 <p class="muted small" style="margin-top:24px">Built from data/ledger.csv. The BTC ratchet test is excluded from the totals; it runs only to compare exit rules.</p>
 </main></body></html>'''
