@@ -37,7 +37,7 @@ class FakeKalshi:
 
 def test_agent_buys_underpriced_bracket_and_respects_cap(tmp_path):
     members = [50.0 + i % 10 for i in range(40)]  # spread 50-59F
-    brackets = [br(54, 55, ask=10, ticker="HOT"), br(40, 41, ask=3, ticker="COLD")]
+    brackets = [br(54, 55, ask=8, ticker="HOT"), br(40, 41, ask=3, ticker="COLD")]
     led = Ledger(str(tmp_path / "l.csv"))
     now = datetime(2026, 12, 19, 9, tzinfo=ZoneInfo("America/New_York"))
     rep = agent.run(led, {}, kalshi=FakeKalshi(brackets), member_fetch=lambda *a: members, now=now)
@@ -53,8 +53,8 @@ def test_agent_settles(tmp_path):
     members = [50.0 + i % 10 for i in range(40)]
     led = Ledger(str(tmp_path / "l.csv"))
     now = datetime(2026, 12, 19, 9, tzinfo=ZoneInfo("America/New_York"))
-    agent.run(led, {}, kalshi=FakeKalshi([br(54, 55, ask=10, ticker="HOT")]), member_fetch=lambda *a: members, now=now)
-    settled = FakeKalshi([br(54, 55, ask=10, ticker="HOT", result="yes")])
+    agent.run(led, {}, kalshi=FakeKalshi([br(54, 55, ask=8, ticker="HOT")]), member_fetch=lambda *a: members, now=now)
+    settled = FakeKalshi([br(54, 55, ask=8, ticker="HOT", result="yes")])
     rep = agent.run(led, {}, kalshi=settled, member_fetch=lambda *a: members, now=now)
     assert rep["settled"][0].exit_price == 1.0 and rep["settled"][0].net_pnl() > 0
 
