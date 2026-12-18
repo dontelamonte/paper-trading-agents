@@ -12,6 +12,8 @@ Three paper trading agents for the top 3 asymmetric strategies from the trading 
 
 ## Setup
 
+On macOS use `python3` (run `xcode-select --install` if it is missing). After `source .venv/bin/activate`, plain `python` works in that window.
+
 ```bash
 git clone https://github.com/dontelamonte/paper-trading-agents
 cd paper-trading-agents
