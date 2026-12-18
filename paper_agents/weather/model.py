@@ -49,6 +49,35 @@ def bracket_probability(member_highs, bracket, bias=0.0, spread=1.5):
     return total / len(member_highs)
 
 
+def market_median(brackets):
+    """Temperature where the market's implied distribution crosses 50%.
+
+    Uses the bid/ask midpoint of each bracket (ask alone if there is no bid), normalizes
+    them to sum to 1, and interpolates inside the bracket that crosses the halfway point.
+    Open-ended tails are treated as 2 degrees wide. Returns None if prices are missing."""
+    parts = []
+    for b in brackets:
+        if b.yes_ask is None:
+            return None
+        mid = (b.yes_ask + b.yes_bid) / 2 if b.yes_bid is not None else b.yes_ask
+        lo, hi = _bounds(b)
+        if lo == -math.inf:
+            lo = hi - 2
+        if hi == math.inf:
+            hi = lo + 2
+        parts.append((lo, hi, max(mid, 0.0)))
+    total = sum(p for _, _, p in parts)
+    if total <= 0:
+        return None
+    cum = 0.0
+    for lo, hi, p in sorted(parts):
+        share = p / total
+        if cum + share >= 0.5:
+            return lo + (hi - lo) * ((0.5 - cum) / share if share else 0.5)
+        cum += share
+    return sorted(parts)[-1][1]
+
+
 def _bounds(bracket):
     if bracket.strike_type == "between":
         return bracket.floor - 0.5, bracket.cap + 0.5

@@ -1,4 +1,5 @@
 """Weather agent: paper bets on Kalshi daily high temperature brackets."""
+import statistics
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
@@ -9,7 +10,7 @@ from ..core.ledger import Trade
 from ..core.risk import RiskBook, RiskLimits
 from ..core.settle import settle_kalshi
 from .calibrate import load_bias, record_forecast
-from .model import bracket_probability, event_date, fetch_member_highs
+from .model import bracket_probability, event_date, fetch_member_highs, market_median
 
 STRATEGY = "7. Prediction markets (Jev)"
 DEFAULT_CITIES = {
@@ -41,6 +42,13 @@ def run(ledger, config, kalshi=None, member_fetch=fetch_member_highs, now=None,
     # (gridded forecasts often run cold or warm at a given station). Those cases are
     # recorded to the watch list instead of bet, until bias is calibrated.
     max_gap = wc.get("max_gap", 0.35)
+    # If the model's middle temperature and the market's differ by more than this,
+    # the whole event is watched instead of bet: one side is badly wrong, and until
+    # calibration shows otherwise, the market gets the benefit of the doubt.
+    max_median_gap = wc.get("max_median_gap_f", 2.5)
+    # Contracts this cheap lose money on average on Kalshi (favorite-longshot bias),
+    # and the fee rounding eats a large share of the stake.
+    min_price = wc.get("min_price", 0.03)
     watch_path = wc.get("watch_path", "data/weather_watch.csv")
     # Until a city has enough settled days to measure its bias, only watch, never bet,
     # unless require_calibration is turned off in config.
@@ -83,14 +91,22 @@ def run(ledger, config, kalshi=None, member_fetch=fetch_member_highs, now=None,
             bias = cal["bias"] if cal else c.get("bias", 0.0)
             city_spread = cal["spread"] if cal and cal.get("spread") else spread
             group = ev
+            mkt_mid = market_median(evb)
+            if mkt_mid is not None and max_median_gap is not None:
+                model_mid = statistics.median(members) + bias
+                if abs(model_mid - mkt_mid) > max_median_gap:
+                    report["watch"].append((today, ev, f"{model_mid:.1f}F middle", f"{mkt_mid:.1f}F middle"))
+                    report["skipped"].append(
+                        f"{ev}: model middle {model_mid:.1f}F vs market {mkt_mid:.1f}F, too far apart, added to watch list")
+                    continue
             for b in evb:
                 p = bracket_probability(members, b, bias=bias, spread=city_spread)
                 if any(t.market_ticker == b.ticker for t in ledger.open_trades(STRATEGY)):
                     continue
-                if not has_edge(p, b.yes_ask, min_ratio=min_ratio, min_points=min_points):
+                if not has_edge(p, b.yes_ask, min_ratio=min_ratio, min_points=min_points, min_price=min_price):
                     continue
                 if p - b.yes_ask > max_gap:
-                    report["watch"].append((today, b.ticker, round(p, 4), b.yes_ask))
+                    report["watch"].append((today, b.ticker, f"{p:.0%}", f"{b.yes_ask:.2f}"))
                     report["skipped"].append(f"{b.ticker}: model {p:.0%} vs ask {b.yes_ask:.2f} too far apart, added to watch list")
                     continue
                 allowed = book.allowed_cost(group, today)

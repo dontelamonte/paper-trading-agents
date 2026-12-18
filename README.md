@@ -46,7 +46,7 @@ Forecast models often run a few degrees warm or cold at the exact station Kalshi
 
 ## How each agent decides
 
-**Weather.** For each open Kalshi high-temperature event, it pulls every ensemble member's forecast daily high for the station, widens each member by `spread_f` degrees (raw ensembles are over-confident), adds a per-city `bias`, and computes each bracket's probability. It buys Yes when the model probability is at least 2x the ask, or 10 points above it, and the ask is 60 cents or less. Same-day markets stop after 11 AM local time, when faster traders know the morning readings. Settles automatically from Kalshi results.
+**Weather.** For each open Kalshi high-temperature event, it pulls every ensemble member's forecast daily high for the station, widens each member by `spread_f` degrees (raw ensembles are over-confident), adds a per-city `bias`, and computes each bracket's probability. It buys Yes when the model probability is at least 2x the ask, or 10 points above it, and the ask is 60 cents or less. Two safety checks come first: if the model's middle temperature is more than 2.5°F from the market's (`max_median_gap_f`), the whole event goes to the watch list instead, and contracts under 3 cents are skipped (`min_price`), since penny long shots lose money on average. Same-day markets stop after 11 AM local time, when faster traders know the morning readings. Settles automatically from Kalshi results.
 
 **BTC Swing.** On each new daily close: long when price closes above its 50-day average and above the prior 20-day high; short when below both. Two exit variants run side by side so you can compare them:
 - `partial_trail` (main): 2x ATR stop, sell half at 2R, trail the rest at 3x ATR from the best close.

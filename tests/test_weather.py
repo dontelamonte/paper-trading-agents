@@ -150,9 +150,45 @@ def test_calibrated_city_applies_bias(tmp_path):
     bias_path = tmp_path / "b.json"
     bias_path.write_text(json.dumps({"NYC": {"days": 10, "bias": 3.0, "spread": 1.5, "status": "ok"}}))
     led = Ledger(str(tmp_path / "l.csv"))
-    cfg = {"weather": {"cities": NYC_ONLY}}
+    cfg = {"weather": {"cities": NYC_ONLY, "max_median_gap_f": None}}
     now = datetime(2026, 12, 19, 9, tzinfo=ZoneInfo("America/New_York"))
     # With +3F bias the model centers on 43F, so the 42-43 bracket at 20c has an edge.
     rep = agent.run(led, cfg, kalshi=FakeKalshi([br(42, 43, ask=20, ticker="B43"), br(38, 39, ask=20, ticker="B39")]),
                     member_fetch=lambda *a: members, now=now, forecast_log=None, bias_path=str(bias_path))
     assert [t.market_ticker for t in rep["opened"]] == ["B43"]
+
+
+def _priced(lo, hi, kind, bid, ask, ticker):
+    b = br(lo, hi, kind, ask=ask, ticker=ticker)
+    b.yes_bid = bid / 100
+    return b
+
+
+def test_market_median():
+    from paper_agents.weather.model import market_median
+    evb = [_priced(None, 40, "less", 5, 6, "L"), _priced(40, 41, "between", 20, 22, "A"),
+           _priced(42, 43, "between", 50, 52, "B"), _priced(44, 45, "between", 20, 22, "C"),
+           _priced(45, None, "greater", 3, 4, "G")]
+    assert 42.0 < market_median(evb) < 43.5
+
+
+def test_event_skipped_when_model_and_market_disagree(tmp_path):
+    members = [38.0 + (i % 3) for i in range(40)]  # model middle ~39F
+    evb = [_priced(None, 40, "less", 1, 2, "L"), _priced(40, 41, "between", 4, 5, "A"),
+           _priced(42, 43, "between", 50, 52, "B"), _priced(44, 45, "between", 30, 32, "C"),
+           _priced(45, None, "greater", 8, 9, "G")]  # market middle ~43F
+    led = Ledger(str(tmp_path / "l.csv"))
+    now = datetime(2026, 12, 19, 9, tzinfo=ZoneInfo("America/New_York"))
+    cfg = {"weather": {"require_calibration": False, "cities": NYC_ONLY, "watch_path": str(tmp_path / "w.csv")}}
+    rep = agent.run(led, cfg, kalshi=FakeKalshi(evb), member_fetch=lambda *a: members, now=now, **NOFILES)
+    assert rep["opened"] == []
+    assert any("too far apart" in s and "middle" in s for s in rep["skipped"])
+
+
+def test_min_price_skips_penny_contracts(tmp_path):
+    members = [50.0 + i % 10 for i in range(40)]
+    led = Ledger(str(tmp_path / "l.csv"))
+    now = datetime(2026, 12, 19, 9, tzinfo=ZoneInfo("America/New_York"))
+    rep = agent.run(led, NOCAL, kalshi=FakeKalshi([br(54, 55, ask=2, ticker="PENNY")]),
+                    member_fetch=lambda *a: members, now=now, **NOFILES)
+    assert rep["opened"] == []

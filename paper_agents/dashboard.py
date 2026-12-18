@@ -199,7 +199,12 @@ def build_html(ledger, data_dir, config):
         with open(wp, newline="") as fh:
             rows = list(csv.DictReader(fh))
         for r in rows[-20:][::-1]:
-            watch.append([_esc(r["date"]), _esc(r["ticker"]), f'{float(r["model_prob"]):.0%}', f'{float(r["ask"]):.2f}'])
+            model, market = r.get("model_prob", ""), r.get("ask", "")
+            try:  # older rows stored raw numbers
+                model, market = f"{float(model):.0%}", f"{float(market):.2f}"
+            except ValueError:
+                pass
+            watch.append([_esc(r["date"]), _esc(r["ticker"]), _esc(model), _esc(market)])
 
     citycal = []
     bp = os.path.join(data_dir, "weather_bias.json")
@@ -263,7 +268,7 @@ svg{{width:100%;height:auto}}.grid{{stroke:var(--line)}}.zero{{stroke:var(--mute
 <h2>Open positions</h2><div class="panel">{_table(["Agent", "Asset / market", "Side", "Entry", "Qty", "Cost", "Edge or stop", "Opened"], open_rows, "No open positions.")}</div>
 <div class="two">
  <div><h2>Calibration (prediction bets)</h2><div class="panel">{_table(["Model said", "Bets", "Avg model", "Actual hit rate", "Verdict"], cal, "Shows once bets settle. Aim for 50+ before judging.")}</div></div>
- <div><h2>Weather watch list</h2><div class="panel">{_table(["Date", "Market", "Model", "Ask"], watch, "Nothing flagged. Big model vs market gaps show up here.")}</div></div>
+ <div><h2>Weather watch list</h2><div class="panel">{_table(["Date", "Market", "Model", "Market price"], watch, "Nothing flagged. Big model vs market gaps show up here.")}</div></div>
 </div>
 <h2>Weather calibration by city</h2><div class="panel">{_table(["City", "Forecasts saved", "Days checked", "Bias", "Status"], citycal, "Starts after the first weather run. A city bets once 7 days are checked.")}</div>
 <h2>Recent closed trades</h2><div class="panel">{_table(["Agent", "Asset / market", "Side", "Opened", "Closed", "Net"], recent, "No closed trades yet.")}</div>
