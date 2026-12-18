@@ -1,0 +1,42 @@
+{
+  "weather": {
+    "min_ratio": 2.0,
+    "min_points": 0.10,
+    "spread_f": 1.5,
+    "same_day_cutoff_hour": 11,
+    "cities": {
+      "NYC": {"series": "KXHIGHNY", "lat": 40.7789, "lon": -73.9692, "tz": "America/New_York", "bias": 0.0}
+    }
+  },
+  "weather_risk": {"account_size": 1000, "max_stake": 20, "max_open_pct": 0.15, "max_open_per_group": 60, "daily_loss_stop_pct": 0.02},
+
+  "btc": {
+    "symbol": "BTCUSDT",
+    "account_size": 1000,
+    "risk_pct": 0.01,
+    "max_leverage": 2.0,
+    "fee_rate_long": 0.00069,
+    "fee_rate_short": 0.001,
+    "short_funding_daily": 0.0003,
+    "variants": ["partial_trail", "ratchet"]
+  },
+
+  "data_release": {
+    "min_ratio": 2.0,
+    "min_points": 0.10,
+    "releases": [
+      {
+        "name": "CPI MoM (example, edit before use)",
+        "event_ticker": "KXCPI-27JAN",
+        "release_time": "2027-01-13T13:30:00+00:00",
+        "forecast_mean": 0.25,
+        "forecast_sd": 0.12,
+        "step": 0.1,
+        "source": "Cleveland Fed inflation nowcast",
+        "min_days_before": 1,
+        "max_days_before": 7
+      }
+    ]
+  },
+  "data_release_risk": {"account_size": 1000, "max_stake": 25, "max_open_pct": 0.15, "max_open_per_group": 100, "daily_loss_stop_pct": 0.02}
+}
