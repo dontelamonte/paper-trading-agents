@@ -19,7 +19,8 @@ def load_config(path):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="paper_agents")
-    ap.add_argument("command", choices=["weather", "btc", "data-release", "summary", "export"])
+    ap.add_argument("command", choices=["weather", "btc", "data-release", "summary", "export", "inspect"])
+    ap.add_argument("ticker", nargs="?", help="market ticker for inspect")
     ap.add_argument("--config", default="config.json")
     ap.add_argument("--data-dir", default="data")
     args = ap.parse_args(argv)
@@ -48,6 +49,8 @@ def main(argv=None):
                       f"{s['open']} open (${s['open_cost']:.2f})")
             for row in calibration(ledger):
                 print(f"  model {row['bin']}: {row['bets']} bets, avg model {row['avg_model']:.1%}, hit {row['hit_rate']:.1%}")
+        elif args.command == "inspect":
+            _inspect(args.ticker, config)
         elif args.command == "export":
             w = csv.DictWriter(sys.stdout, fieldnames=LOG_COLUMNS)
             w.writeheader()
@@ -56,6 +59,27 @@ def main(argv=None):
         print(f"KILL SWITCH: data problem, no trades made. {exc}", file=sys.stderr)
         return 2
     return 0
+
+
+def _inspect(ticker, config):
+    """Print a Kalshi market's raw strike fields and the forecast behind the model probability."""
+    from .core.http import get_json
+    from .core.kalshi import BASE_URL, parse_market
+    from .weather.agent import DEFAULT_CITIES
+    from .weather.model import bracket_probability, event_date, fetch_member_highs
+    raw = get_json(f"{BASE_URL}/markets/{ticker}")["market"]
+    for k in ("ticker", "event_ticker", "title", "subtitle", "yes_sub_title", "no_sub_title", "strike_type",
+              "floor_strike", "cap_strike", "yes_bid", "yes_ask", "yes_bid_dollars", "yes_ask_dollars",
+              "status", "result", "rules_primary"):
+        print(f"{k}: {raw.get(k)}")
+    b = parse_market(raw)
+    city = next((c for c in config.get("weather", {}).get("cities", DEFAULT_CITIES).values()
+                 if b.event_ticker.startswith(c["series"])), None)
+    if city:
+        day = event_date(b.event_ticker)
+        m = sorted(fetch_member_highs(city["lat"], city["lon"], day, city["tz"]))
+        print(f"forecast {day}: {len(m)} members, min {m[0]:.1f}F, median {m[len(m)//2]:.1f}F, max {m[-1]:.1f}F")
+        print(f"model probability: {bracket_probability(m, b, bias=city.get('bias', 0.0)):.1%}")
 
 
 def _print_pm(rep):
