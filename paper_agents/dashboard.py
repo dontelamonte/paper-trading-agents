@@ -20,10 +20,10 @@ from .summary import calibration
 
 AGENTS = [
     # key, label, description, run command, series color
-    ("weather", "Weather", "Kalshi temperature brackets", "weather", "#b9fbef"),
-    ("btc", "BTC Swing", "Daily breakout, long or short", "btc", "#5fe8d6"),
-    ("release", "Data Release", "CPI, jobs, Fed brackets", "data-release", "#34cfc0"),
-    ("ratchet", "BTC ratchet test", "Exit rule comparison", "btc", "#86f3e2"),
+    ("weather", "Weather", "Kalshi temperature brackets", "weather", "#5fe8d6"),
+    ("btc", "BTC Swing", "Daily breakout, long or short", "btc", "#effffc"),
+    ("release", "Data Release", "CPI, jobs, Fed brackets", "data-release", "rgba(239,255,252,.62)"),
+    ("ratchet", "BTC ratchet test", "Exit rule comparison", "btc", "rgba(239,255,252,.45)"),
 ]
 DASHED = {"ratchet"}  # comparison only, drawn dashed
 CORE = ("weather", "btc", "release")
@@ -102,6 +102,8 @@ def _equity_svg(series, colors, labels, width=760, height=260):
     lo, hi = min(vals), max(vals)
     if hi - lo < 1:
         hi, lo = hi + 0.5, lo - 0.5
+    ticks = _ticks(lo, hi)
+    lo, hi = min(lo, ticks[0]), max(hi, ticks[-1])
     pad_l, pad_r, pad_t, pad_b = 64, 160, 14, 28
     w, h = width - pad_l - pad_r, height - pad_t - pad_b
     xi = {d: i for i, d in enumerate(dates)}
@@ -112,9 +114,9 @@ def _equity_svg(series, colors, labels, width=760, height=260):
     for i in range(0, len(dates), step):
         gx = pad_l + i / (len(dates) - 1) * w
         out.append(f'<line x1="{gx:.1f}" x2="{gx:.1f}" y1="{pad_t}" y2="{pad_t + h}" class="vgrid"/>')
-    for frac in (0, 0.5, 1):
-        v = lo + (hi - lo) * frac
-        out.append(f'<text x="{pad_l - 10}" y="{y(v) + 4:.1f}" class="axis" text-anchor="end">{_money(v)}</text>')
+    for v in _ticks(lo, hi):
+        out.append(f'<line x1="{pad_l}" x2="{pad_l + w}" y1="{y(v):.1f}" y2="{y(v):.1f}" class="vgrid"/>')
+        out.append(f'<text x="{pad_l - 10}" y="{y(v) + 4:.1f}" class="axis" text-anchor="end">{_money_round(v)}</text>')
     out.append(f'<line x1="{pad_l}" x2="{pad_l + w}" y1="{y(0):.1f}" y2="{y(0):.1f}" class="zero"/>')
     out.append(f'<text x="{pad_l}" y="{height - 6}" class="axis">{_esc(_day(dates[0]))}</text>'
                f'<text x="{pad_l + w}" y="{height - 6}" class="axis" text-anchor="end">{_esc(_day(dates[-1]))}</text>')
@@ -125,21 +127,38 @@ def _equity_svg(series, colors, labels, width=760, height=260):
         c = colors[agent]
         path = " ".join(f"{'M' if i == 0 else 'L'}{x(d):.1f},{y(v):.1f}" for i, (d, v) in enumerate(s))
         style = ' stroke-dasharray="5 5"' if agent in DASHED else ""
-        glow = ' filter="url(#glow)"' if agent == "btc" else ""
-        out.append(f'<path d="{path}" class="line" stroke="{c}"{style}{glow}/>')
-        for d, v in s:
-            out.append(f'<circle cx="{x(d):.1f}" cy="{y(v):.1f}" r="2.5" fill="{c}"/>')
+        width_ = 2.25 if agent == "weather" else 1.5
+        out.append(f'<path d="{path}" class="line" stroke="{c}" stroke-width="{width_}"{style}/>')
         d_last, v_last = s[-1]
-        out.append(f'<circle cx="{x(d_last):.1f}" cy="{y(v_last):.1f}" r="3.5" fill="{c}"/>')
-        ends.append([y(v_last) + 4, x(d_last), agent, v_last])
+        out.append(f'<circle cx="{x(d_last):.1f}" cy="{y(v_last):.1f}" r="3" fill="{c}"/>')
+        ends.append([y(v_last) + 4, pad_l + w, agent, v_last])
     ends.sort()
     for i in range(1, len(ends)):  # keep end labels from overlapping
         ends[i][0] = max(ends[i][0], ends[i - 1][0] + 15)
     for ly, lx, agent, v in ends:
         out.append(f'<text x="{lx + 9:.1f}" y="{ly:.1f}" class="label" fill="{colors[agent]}">'
                    f'{_esc(labels[agent])} {_money(v)}</text>')
-    out.append(GLOW_DEF + "</svg>")
+    out.append("</svg>")
     return "".join(out)
+
+
+def _ticks(lo, hi, target=4):
+    """Round axis values (steps of 1, 2 or 5 times a power of ten) that cover lo..hi."""
+    span = hi - lo
+    raw = span / target
+    mag = 10 ** math.floor(math.log10(raw))
+    step = next(m * mag for m in (1, 2, 2.5, 5, 10) if m * mag >= raw)
+    start = math.floor(lo / step) * step
+    out, v = [], start
+    while v <= hi + step * 0.999:
+        out.append(round(v, 6))
+        v += step
+    return out
+
+
+def _money_round(x):
+    s = f"${abs(x):,.0f}"
+    return ("+" if x > 0 else "-" if x < 0 else "") + s
 
 
 def _spark_svg(values, color, width=240, height=42, dashed=False, glow=False):
@@ -166,8 +185,8 @@ def _ring_svg(hit, model):
     c1, c2 = 2 * math.pi * 52, 2 * math.pi * 42
     return (f'<svg viewBox="0 0 120 120" aria-hidden="true">'
             f'<circle cx="60" cy="60" r="52" class="track" stroke-width="6"/>'
-            f'<circle cx="60" cy="60" r="52" fill="none" stroke="var(--accent)" stroke-width="6" stroke-linecap="round" '
-            f'stroke-dasharray="{c1 * hit:.1f} {c1:.1f}" style="filter:drop-shadow(0 0 4px rgba(95,232,214,.6))"/>'
+            f'<circle cx="60" cy="60" r="52" fill="none" stroke="var(--ink)" stroke-width="6" stroke-linecap="round" '
+            f'stroke-dasharray="{c1 * hit:.1f} {c1:.1f}"/>'
             f'<circle cx="60" cy="60" r="42" class="track" stroke-width="3"/>'
             f'<circle cx="60" cy="60" r="42" fill="none" stroke="var(--model)" stroke-width="3" stroke-linecap="round" '
             f'stroke-dasharray="{c2 * model:.1f} {c2:.1f}"/></svg>')
@@ -191,51 +210,44 @@ CSS = """
 :root{--bg-top:#cdeee9;--bg-bottom:#8fcfc7;--blob-1:#5fd6c8;--blob-2:#2f8f86;--blob-3:#b8f3ea;
 --shell-from:rgba(46,128,121,.14);--shell-to:rgba(20,74,70,.22);--glass:rgba(255,255,255,.03);--glass-strong:rgba(255,255,255,.08);
 --glass-sunken:rgba(6,40,38,.18);--stroke:rgba(210,255,248,.22);--stroke-strong:rgba(210,255,248,.38);
---ink:#effffc;--ink-2:rgba(239,255,252,.78);--ink-3:rgba(239,255,252,.6);
---accent:#5fe8d6;--teal-400:#34cfc0;--glow:0 0 12px rgba(95,232,214,.55);--gain:#86f3e2;--loss:#a9c6c2;--model:rgba(185,251,239,.45);--ring:#d9fff8;
+--ink:#effffc;--ink-2:rgba(239,255,252,.78);--ink-3:rgba(239,255,252,.72);
+--accent:#5fe8d6;--teal-400:#34cfc0;--glow:none;--gain:#effffc;--loss:#ffb4a2;--model:rgba(239,255,252,.38);--ring:#d9fff8;
 --r-shell:22px;--r-tile:14px;--gap:14px;--pad:18px;
 --font:"Inter","SF Pro Display",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 *{box-sizing:border-box}html{min-height:100%;background:#2f6f69 var(--sky) center/cover fixed no-repeat}
 body{margin:0;font:400 14px/1.45 var(--font);color:var(--ink);text-shadow:0 1px 3px rgba(6,40,38,.6);
 font-variant-numeric:tabular-nums;padding:36px 20px 56px;overflow-x:hidden}
-.blobs{position:fixed;inset:0;pointer-events:none;z-index:0}.blobs i{position:absolute;border-radius:50%;filter:blur(70px);opacity:.75}
-.blobs i:nth-child(1){width:520px;height:420px;left:8%;top:12%;background:var(--blob-1)}
-.blobs i:nth-child(2){width:600px;height:520px;right:4%;top:40%;background:var(--blob-2)}
-.blobs i:nth-child(3){width:380px;height:320px;left:40%;top:-6%;background:var(--blob-3)}
 .shell{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:22px 24px 24px;border-radius:var(--r-shell);
 background:linear-gradient(160deg,var(--shell-from),var(--shell-to));backdrop-filter:blur(6px) saturate(120%);-webkit-backdrop-filter:blur(6px) saturate(120%);
 border:1px solid var(--stroke);border-top-color:var(--stroke-strong);box-shadow:0 30px 60px -20px rgba(8,52,49,.55),0 8px 20px rgba(8,52,49,.18);overflow:hidden}
-.shell::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
-background:linear-gradient(115deg,rgba(255,255,255,0) 52%,rgba(255,255,255,.09) 52.2%,rgba(255,255,255,.02) 78%)}
 .top{display:flex;align-items:center;gap:16px;padding-bottom:16px;margin-bottom:18px;border-bottom:1px solid var(--stroke)}
 h1{margin:0;font-size:19px;font-weight:500;white-space:nowrap}
 .search{flex:1;max-width:340px;margin:0 auto;display:flex;align-items:center;gap:10px;height:32px;padding:0 12px;border-radius:999px;background:var(--glass-sunken);border:1px solid var(--stroke)}
 .search input{all:unset;flex:1;font-size:13px;color:var(--ink)}.search input::placeholder{color:var(--ink-3)}
 .live{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:var(--glow)}
-.badge{font-size:11px;text-transform:uppercase;letter-spacing:.06em;padding:3px 10px;border-radius:999px;border:1px solid var(--stroke-strong);color:var(--ink-2);white-space:nowrap}
+.badge{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--stroke-strong);color:var(--ink-2);white-space:nowrap}
 .meta{font-size:11px;color:var(--ink-3);white-space:nowrap}
 .iconbtn{all:unset;cursor:pointer;width:32px;height:32px;display:grid;place-items:center;border-radius:10px;color:var(--ink-2)}
 .iconbtn:hover,.iconbtn:focus-visible{background:var(--glass-strong);color:var(--ink)}
 .iconbtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--gap)}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--gap);align-items:start}
 .c3{grid-column:span 3}.c4{grid-column:span 4}.c6{grid-column:span 6}.c8{grid-column:span 8}.c12{grid-column:span 12}
 @media (max-width:980px){.c3{grid-column:span 6}.c4,.c6,.c8{grid-column:span 12}}
 @media (max-width:620px){.c3{grid-column:span 12}.top{flex-wrap:wrap}.search{order:5;max-width:none;flex-basis:100%}.hero{grid-template-columns:1fr!important}}
 .tile{position:relative;padding:var(--pad);border-radius:var(--r-tile);background:var(--glass);border:1px solid var(--stroke);
 backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:background .15s ease;min-width:0}
 .tile:hover{background:var(--glass-strong)}
-.tile h2{margin:0 0 12px;font-size:12px;font-weight:500;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2);display:flex;justify-content:space-between;align-items:center;gap:8px}
-.tile h2 small{font-size:11px;text-transform:none;letter-spacing:0;color:var(--ink-3);font-weight:400}
+.tile h2{margin:0 0 12px;font-size:13px;font-weight:500;color:var(--ink-2);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tile h2 small{font-size:12px;color:var(--ink-3);font-weight:400}
 .muted{color:var(--ink-3);margin:0}.cap{font-size:11px;color:var(--ink-3)}.label{font-size:12px;color:var(--ink-2);margin-bottom:2px}
-.num{font-weight:300;line-height:1.05;letter-spacing:-.01em}.hero-num{font-size:44px}.big{font-size:28px}
+.num{font-weight:400;line-height:1.1}.hero-num{font-size:44px;color:var(--accent)}.hero-num.gain{color:var(--accent)}.hero-num.loss{color:var(--loss)}.big{font-size:28px}
 .gain{color:var(--gain)}.loss{color:var(--loss)}.arrow{font-size:.55em;vertical-align:.35em;margin-right:4px}
 .alert{display:flex;gap:12px;align-items:flex-start;padding:10px 14px;margin-bottom:var(--gap);border-radius:var(--r-tile);border:1px dashed var(--stroke-strong);background:var(--glass-sunken);font-size:13px}
 .alert b{font-weight:500}.alert ul{margin:2px 0 0;padding-left:18px}.alert .dot{margin-top:4px}
-.hero{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;align-items:end}
-.sub{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px}.sub .num{font-size:22px}
+.hero{display:grid;grid-template-columns:1.4fr repeat(3,minmax(0,1fr));gap:24px;align-items:start}
+.hero .num:not(.hero-num){font-size:24px}
 .bar{height:4px;border-radius:4px;background:var(--glass-sunken);overflow:hidden;margin:10px 0 6px}
-.bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--teal-400),var(--accent));box-shadow:var(--glow)}
-.spark-hero svg{width:100%;height:110px;display:block}
+.bar i{display:block;height:100%;border-radius:inherit;background:var(--ink-2)}
 .health{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .health li{display:grid;grid-template-columns:14px 1fr auto;gap:10px;align-items:center;font-size:13px}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
@@ -243,10 +255,10 @@ backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:backgroun
 .dot.bad{border:1.5px solid var(--ring);background:repeating-linear-gradient(45deg,var(--ring) 0 1.5px,transparent 1.5px 3.5px)}
 .state{font-size:11px;color:var(--ink-3);white-space:nowrap}
 .agent .row{display:flex;justify-content:space-between;align-items:center;gap:8px}.agent .name{font-size:15px;font-weight:500}
-.agent .desc{margin:2px 0 12px}.agent.test{border-style:dashed}
+.agent{align-self:stretch}.agent .desc{margin:2px 0 12px}.agent.test{border-style:dashed}
 .agent dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:14px 0 0}
-.agent dt{font-size:11px;color:var(--ink-3)}.agent dd{margin:0;font-size:15px;font-weight:300}
-.agent .spark{height:42px;margin-top:10px}.agent .spark svg{width:100%;height:42px;display:block}
+.agent dt{font-size:12px;color:var(--ink-3)}.agent dd{margin:0;font-size:15px}
+.agent .aside{margin-top:14px;padding-top:10px;border-top:1px solid var(--stroke);display:flex;justify-content:space-between;font-size:12px;color:var(--ink-3)}
 svg text{font-family:var(--font)}.axis{font-size:11px;fill:var(--ink-3)}.label{font-size:12px;font-weight:500}
 .chart svg{width:100%;height:auto;display:block}.line{fill:none;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round}
 .vgrid{stroke:rgba(210,255,248,.08)}.zero{stroke:rgba(239,255,252,.35);stroke-dasharray:3 4}.track{fill:none;stroke:var(--glass-sunken)}
@@ -255,14 +267,14 @@ svg text{font-family:var(--font)}.axis{font-size:11px;fill:var(--ink-3)}.label{f
 .ring .center{position:absolute;inset:0;display:grid;place-content:center;text-align:center}.ring .center .num{font-size:26px}
 .bins{display:grid;gap:9px}.bin{display:grid;grid-template-columns:62px 1fr 54px;gap:8px;align-items:center;font-size:11px;color:var(--ink-2)}
 .bin .n{text-align:right;white-space:nowrap}.pair{display:grid;gap:3px}.pair i{display:block;height:3px;border-radius:3px;max-width:100%}
-.pair .m{background:var(--model)}.pair .a{background:var(--accent);box-shadow:var(--glow)}
-.legend{display:flex;gap:14px;margin-top:12px;font-size:11px;color:var(--ink-3)}.legend i{display:inline-block;width:14px;height:3px;border-radius:3px;margin-right:6px;vertical-align:middle}
+.pair .m{background:var(--model)}.pair .a{background:var(--ink)}
+.legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--ink-3)}.legend i{display:inline-block;width:14px;height:3px;border-radius:3px;margin-right:6px;vertical-align:middle}
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}
-th{text-align:left;font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);padding:0 8px 8px;white-space:nowrap}
+th{text-align:left;font-size:12px;font-weight:500;color:var(--ink-3);padding:0 8px 8px;white-space:nowrap}
 td{padding:8px 8px;border-top:1px solid var(--stroke);white-space:nowrap}tbody tr:hover td{background:var(--glass-sunken)}
 .r{text-align:right}.sw{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px}
 .steps{display:inline-flex;gap:5px;vertical-align:middle}.steps i{width:9px;height:9px;border-radius:50%;border:1px solid var(--stroke-strong)}
-.steps i.on{background:var(--accent);border-color:var(--accent);box-shadow:0 0 6px rgba(95,232,214,.5)}
+.steps i.on{background:var(--ink-2);border-color:var(--ink-2)}
 .cities{display:grid;gap:11px}.city{display:grid;grid-template-columns:42px auto 1fr;gap:12px;align-items:center;font-size:13px}.city .state{text-align:right}
 .foot{margin-top:18px;font-size:11px;color:var(--ink-3)}
 @media (prefers-reduced-motion:reduce){.tile{transition:none}}
@@ -345,32 +357,35 @@ def build_html(ledger, data_dir, config):
     win_all = f"{total_wins / total_closed:.0%} win rate" if total_closed else "no closed trades yet"
     hero = f'''<div class="hero"><div>
   <div class="num hero-num {_cls(total_net)}">{_arrow(total_net)}{_money(total_net)}</div>
-  <div class="cap">{(total_net / total_cap if total_cap else 0):+.2%} on {_money(total_cap, False)} paper capital</div>
-  <div class="sub">
+  <div class="cap">{(total_net / total_cap if total_cap else 0):+.2%} on {_money(total_cap, False)} paper capital</div></div>
    <div><div class="label">Open exposure</div><div class="num">{_money(total_open, False)}</div>
     <div class="bar" role="meter" aria-label="Open exposure vs {EXPOSURE_CAP:.0%} cap" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{use * 100:.0f}"><i style="width:{min(100, use * 100):.1f}%"></i></div>
     <div class="cap">{use:.0%} of the {_money(exposure_cap, False)} cap</div></div>
    <div><div class="label">Fees paid</div><div class="num">{_money(total_fees, False)}</div><div class="cap">Kalshi taker + spot</div></div>
    <div><div class="label">Closed trades</div><div class="num">{total_closed}</div><div class="cap">{win_all}</div></div>
-  </div></div>
-  <div class="spark-hero">{_spark_svg(list(total_by_day.values()), "var(--accent)", 360, 120, glow=True)}</div></div>'''
+  </div>'''
 
     # agent tiles
     cards = []
     for key, label, desc, cmd, color in AGENTS:
+        if key == "ratchet":
+            continue
         s = stats[key]
         win = f"{s['wins'] / s['closed']:.0%}" if s["closed"] else "–"
         ret = s["net"] / capital[key] if capital[key] else 0
         htext, hcls = health[key]
-        spark = _spark_svg([v for _, v in curve[key]], color, dashed=key in DASHED)
-        cards.append(f'''<article class="tile c3 agent{" test" if key in DASHED else ""}">
-  <div class="row"><span class="name">{_esc(label)}</span><span class="state">{dot(hcls)} {_esc(htext.split(" · ")[0])}</span></div>
+        aside = ""
+        if key == "btc":
+            r = stats["ratchet"]
+            aside = (f'<div class="aside"><span>Ratchet exit test, not in totals</span>'
+                     f'<span>{_money(r["net"])} · {r["closed"]} closed</span></div>')
+        cards.append(f'''<article class="tile c4 agent">
+  <div class="row"><span class="name">{_esc(label)}</span><span class="state">{dot(hcls)} {_esc(htext)}</span></div>
   <div class="cap desc">{_esc(desc)}</div>
   <div class="num big {_cls(s["net"])}">{_arrow(s["net"])}{_money(s["net"])}</div>
   <div class="cap">{ret:+.1%} on {_money(capital[key], False)}</div>
-  <div class="spark">{spark}</div>
   <dl><div><dt>Closed</dt><dd>{s["closed"]}</dd></div><div><dt>Win rate</dt><dd>{win}</dd></div>
-  <div><dt>Open</dt><dd>{s["open"]}</dd></div><div><dt>Fees</dt><dd>{_money(s["fees"], False)}</dd></div></dl>
+  <div><dt>Open</dt><dd>{s["open"]}</dd></div><div><dt>Fees</dt><dd>{_money(s["fees"], False)}</dd></div></dl>{aside}
 </article>''')
 
     # open positions
@@ -386,11 +401,11 @@ def build_html(ledger, data_dir, config):
         a = agent_of(t)
         extra = ""
         if t.model_prob is not None:
-            extra = f"model {t.model_prob:.0%} vs {t.entry_price:.2f}"
+            extra = f"model {t.model_prob:.0%} vs {t.entry_price * 100:.0f}¢"
         elif t.trade_id in stop_by_trade and stop_by_trade[t.trade_id] is not None:
             extra = f"stop {stop_by_trade[t.trade_id]:,.0f}"
         open_rows.append([swatch(a), _esc(t.asset), _esc(t.side),
-                          (f"{t.entry_price:,.2f}" if t.entry_price >= 1 else f"{t.entry_price:.2f}"), f"{t.quantity:,.6g}",
+                          (f"${t.entry_price:,.0f}" if t.entry_price >= 1 else f"{t.entry_price * 100:.0f}¢"), f"{t.quantity:,.6g}",
                           _money(t.notional + t.entry_fee, False), _esc(extra), _esc(_day(t.entry_date))])
 
     recent = []
@@ -415,7 +430,7 @@ def build_html(ledger, data_dir, config):
         cal_body = f'''<div class="calib"><div class="ring" role="img" aria-label="Actual hit rate {hit:.0%} vs average model {avg_model:.0%} over {bets} bets">
   {_ring_svg(hit, avg_model)}<div class="center"><div class="num">{hit:.0%}</div><div class="cap">hit vs {avg_model:.0%}</div></div></div>
   <div class="bins">{bins}<div class="cap">{bets} settled, {verdict}. Judge after 50+.</div></div></div>
-  <div class="legend"><span><i style="background:var(--model)"></i>Model said</span><span><i style="background:var(--accent)"></i>Actual hit rate</span></div>'''
+  <div class="legend"><span><i style="background:var(--model)"></i>Model said</span><span><i style="background:var(--ink)"></i>Actual hit rate</span></div>'''
     else:
         cal_body = '<p class="muted">Shows once bets settle. Aim for 50+ before judging.</p>'
 
@@ -464,8 +479,7 @@ def build_html(ledger, data_dir, config):
     now = datetime.now().strftime("%a %b %-d, %-I:%M %p")
     equity = _equity_svg({k: curve[k] for k in colors if curve[k]}, colors, label_of)
     tiles = "".join([
-        _tile("Net P&amp;L, 3 agents", hero, 8),
-        _tile("Agent health", f'<ul class="health">{health_rows}</ul>', 4, f"stale after {STALE_HOURS}h"),
+        _tile("Net P&amp;L, 3 agents", hero, 12),
         "".join(cards),
         f'<article class="tile c8 chart"><h2>Cumulative net P&amp;L<small>by agent, daily close</small></h2>{equity}</article>',
         _tile("Calibration", cal_body, 4, "prediction bets"),
@@ -474,11 +488,11 @@ def build_html(ledger, data_dir, config):
         _tile("Weather cities", f'<div class="cities">{"".join(citycal)}</div>' if citycal else
               '<p class="muted">Starts after the first weather run. A city bets once 7 days are checked.</p>',
               4, f"bets after {CITY_DAYS} checked days"),
+        _tile("Recent closed trades", _table(["Agent", "Asset / market", "Opened", "Closed", "Net"], recent,
+                                             "No closed trades yet.", right=(4,)), 8),
         _tile("Weather watch list", _table(["Date", "Market", "Model", "Market price"], watch,
                                            "Nothing flagged. Big model vs market gaps show up here.", right=(2, 3)),
-              6, "model vs market gaps"),
-        _tile("Recent closed trades", _table(["Agent", "Asset / market", "Opened", "Closed", "Net"], recent,
-                                             "No closed trades yet.", right=(4,)), 6),
+              4, "model vs market gaps"),
     ])
     return f'''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -486,13 +500,13 @@ def build_html(ledger, data_dir, config):
 <style>:root{{--sky:url("{_sky_url()}")}}{CSS}</style></head><body>
 <main class="shell">
 <header class="top"><h1>Paper trading dashboard</h1>
- <label class="search"><span class="live" aria-hidden="true"></span><input id="q" type="search" placeholder="Filter tables by market, agent or date" aria-label="Filter tables"></label>
+ <label class="search"><input id="q" type="search" placeholder="Filter" aria-label="Filter tables by market, agent or date"></label>
  <span class="badge">Paper only</span><span class="meta">Updated {_esc(now)} · refreshes every 5 min</span>
  <button class="iconbtn" onclick="location.reload()" title="Reload" aria-label="Reload"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
 </header>
 {alert}
 <section class="grid">{tiles}</section>
-<p class="foot">Built from data/ledger.csv. The BTC ratchet test is excluded from the totals; it runs only to compare exit rules.</p>
+<p class="foot">Built from data/ledger.csv</p>
 </main><script>{SCRIPT}</script></body></html>'''
 
 
