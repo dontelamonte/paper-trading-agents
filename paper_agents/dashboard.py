@@ -20,10 +20,10 @@ from .summary import calibration
 
 AGENTS = [
     # key, label, description, run command, series color
-    ("weather", "Weather", "Kalshi temperature brackets", "weather", "#5fe8d6"),
-    ("btc", "BTC Swing", "Daily breakout, long or short", "btc", "#effffc"),
-    ("release", "Data Release", "CPI, jobs, Fed brackets", "data-release", "rgba(239,255,252,.62)"),
-    ("ratchet", "BTC ratchet test", "Exit rule comparison", "btc", "rgba(239,255,252,.45)"),
+    ("weather", "Weather", "Kalshi temperature brackets", "weather", "#b9fbef"),
+    ("btc", "BTC Swing", "Daily breakout, long or short", "btc", "#5fe8d6"),
+    ("release", "Data Release", "CPI, jobs, Fed brackets", "data-release", "#34cfc0"),
+    ("ratchet", "BTC ratchet test", "Exit rule comparison", "btc", "#86f3e2"),
 ]
 DASHED = {"ratchet"}  # comparison only, drawn dashed
 CORE = ("weather", "btc", "release")
@@ -127,10 +127,11 @@ def _equity_svg(series, colors, labels, width=760, height=260):
         c = colors[agent]
         path = " ".join(f"{'M' if i == 0 else 'L'}{x(d):.1f},{y(v):.1f}" for i, (d, v) in enumerate(s))
         style = ' stroke-dasharray="5 5"' if agent in DASHED else ""
-        width_ = 2.25 if agent == "weather" else 1.5
-        out.append(f'<path d="{path}" class="line" stroke="{c}" stroke-width="{width_}"{style}/>')
+        out.append(f'<path d="{path}" class="line" stroke="{c}"{style}/>')
+        for d, v in s:
+            out.append(f'<circle cx="{x(d):.1f}" cy="{y(v):.1f}" r="2.5" fill="{c}"/>')
         d_last, v_last = s[-1]
-        out.append(f'<circle cx="{x(d_last):.1f}" cy="{y(v_last):.1f}" r="3" fill="{c}"/>')
+        out.append(f'<circle cx="{x(d_last):.1f}" cy="{y(v_last):.1f}" r="3.5" fill="{c}"/>')
         ends.append([y(v_last) + 4, pad_l + w, agent, v_last])
     ends.sort()
     for i in range(1, len(ends)):  # keep end labels from overlapping
@@ -185,7 +186,7 @@ def _ring_svg(hit, model):
     c1, c2 = 2 * math.pi * 52, 2 * math.pi * 42
     return (f'<svg viewBox="0 0 120 120" aria-hidden="true">'
             f'<circle cx="60" cy="60" r="52" class="track" stroke-width="6"/>'
-            f'<circle cx="60" cy="60" r="52" fill="none" stroke="var(--ink)" stroke-width="6" stroke-linecap="round" '
+            f'<circle cx="60" cy="60" r="52" fill="none" stroke="var(--accent)" stroke-width="6" stroke-linecap="round" '
             f'stroke-dasharray="{c1 * hit:.1f} {c1:.1f}"/>'
             f'<circle cx="60" cy="60" r="42" class="track" stroke-width="3"/>'
             f'<circle cx="60" cy="60" r="42" fill="none" stroke="var(--model)" stroke-width="3" stroke-linecap="round" '
@@ -211,7 +212,7 @@ CSS = """
 --shell-from:rgba(46,128,121,.14);--shell-to:rgba(20,74,70,.22);--glass:rgba(255,255,255,.03);--glass-strong:rgba(255,255,255,.08);
 --glass-sunken:rgba(6,40,38,.18);--stroke:rgba(210,255,248,.22);--stroke-strong:rgba(210,255,248,.38);
 --ink:#effffc;--ink-2:rgba(239,255,252,.78);--ink-3:rgba(239,255,252,.72);
---accent:#5fe8d6;--teal-400:#34cfc0;--glow:none;--gain:#effffc;--loss:#ffb4a2;--model:rgba(239,255,252,.38);--ring:#d9fff8;
+--accent:#5fe8d6;--teal-400:#34cfc0;--glow:none;--gain:#86f3e2;--loss:#ffb4a2;--model:rgba(239,255,252,.38);--ring:#d9fff8;
 --r-shell:22px;--r-tile:14px;--gap:14px;--pad:18px;
 --font:"Inter","SF Pro Display",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 *{box-sizing:border-box}html{min-height:100%;background:#2f6f69 var(--sky) center/cover fixed no-repeat}
@@ -244,10 +245,12 @@ backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:backgroun
 .gain{color:var(--gain)}.loss{color:var(--loss)}.arrow{font-size:.55em;vertical-align:.35em;margin-right:4px}
 .alert{display:flex;gap:12px;align-items:flex-start;padding:10px 14px;margin-bottom:var(--gap);border-radius:var(--r-tile);border:1px dashed var(--stroke-strong);background:var(--glass-sunken);font-size:13px}
 .alert b{font-weight:500}.alert ul{margin:2px 0 0;padding-left:18px}.alert .dot{margin-top:4px}
-.hero{display:grid;grid-template-columns:1.4fr repeat(3,minmax(0,1fr));gap:24px;align-items:start}
+.hero{display:grid;grid-template-columns:1.3fr repeat(3,minmax(0,.8fr)) 1.5fr;gap:24px;align-items:start}
+@media (max-width:980px){.hero{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .hero .num:not(.hero-num){font-size:24px}
 .bar{height:4px;border-radius:4px;background:var(--glass-sunken);overflow:hidden;margin:10px 0 6px}
-.bar i{display:block;height:100%;border-radius:inherit;background:var(--ink-2)}
+.bar i{display:block;height:100%;border-radius:inherit;background:var(--accent)}
+.spark-hero svg{width:100%;height:96px;display:block}
 .health{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .health li{display:grid;grid-template-columns:14px 1fr auto;gap:10px;align-items:center;font-size:13px}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
@@ -258,6 +261,7 @@ backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:backgroun
 .agent{align-self:stretch}.agent .desc{margin:2px 0 12px}.agent.test{border-style:dashed}
 .agent dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:14px 0 0}
 .agent dt{font-size:12px;color:var(--ink-3)}.agent dd{margin:0;font-size:15px}
+.agent .spark{height:42px;margin-top:10px}.agent .spark svg{width:100%;height:42px;display:block}
 .agent .aside{margin-top:14px;padding-top:10px;border-top:1px solid var(--stroke);display:flex;justify-content:space-between;font-size:12px;color:var(--ink-3)}
 svg text{font-family:var(--font)}.axis{font-size:11px;fill:var(--ink-3)}.label{font-size:12px;font-weight:500}
 .chart svg{width:100%;height:auto;display:block}.line{fill:none;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round}
@@ -267,14 +271,14 @@ svg text{font-family:var(--font)}.axis{font-size:11px;fill:var(--ink-3)}.label{f
 .ring .center{position:absolute;inset:0;display:grid;place-content:center;text-align:center}.ring .center .num{font-size:26px}
 .bins{display:grid;gap:9px}.bin{display:grid;grid-template-columns:62px 1fr 54px;gap:8px;align-items:center;font-size:11px;color:var(--ink-2)}
 .bin .n{text-align:right;white-space:nowrap}.pair{display:grid;gap:3px}.pair i{display:block;height:3px;border-radius:3px;max-width:100%}
-.pair .m{background:var(--model)}.pair .a{background:var(--ink)}
+.pair .m{background:var(--model)}.pair .a{background:var(--accent)}
 .legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--ink-3)}.legend i{display:inline-block;width:14px;height:3px;border-radius:3px;margin-right:6px;vertical-align:middle}
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}
 th{text-align:left;font-size:12px;font-weight:500;color:var(--ink-3);padding:0 8px 8px;white-space:nowrap}
 td{padding:8px 8px;border-top:1px solid var(--stroke);white-space:nowrap}tbody tr:hover td{background:var(--glass-sunken)}
 .r{text-align:right}.sw{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px}
 .steps{display:inline-flex;gap:5px;vertical-align:middle}.steps i{width:9px;height:9px;border-radius:50%;border:1px solid var(--stroke-strong)}
-.steps i.on{background:var(--ink-2);border-color:var(--ink-2)}
+.steps i.on{background:var(--accent);border-color:var(--accent)}
 .cities{display:grid;gap:11px}.city{display:grid;grid-template-columns:42px auto 1fr;gap:12px;align-items:center;font-size:13px}.city .state{text-align:right}
 .foot{margin-top:18px;font-size:11px;color:var(--ink-3)}
 @media (prefers-reduced-motion:reduce){.tile{transition:none}}
@@ -363,6 +367,7 @@ def build_html(ledger, data_dir, config):
     <div class="cap">{use:.0%} of the {_money(exposure_cap, False)} cap</div></div>
    <div><div class="label">Fees paid</div><div class="num">{_money(total_fees, False)}</div><div class="cap">Kalshi taker + spot</div></div>
    <div><div class="label">Closed trades</div><div class="num">{total_closed}</div><div class="cap">{win_all}</div></div>
+   <div class="spark-hero">{_spark_svg(list(total_by_day.values()), "var(--accent)", 360, 96)}</div>
   </div>'''
 
     # agent tiles
@@ -379,11 +384,13 @@ def build_html(ledger, data_dir, config):
             r = stats["ratchet"]
             aside = (f'<div class="aside"><span>Ratchet exit test, not in totals</span>'
                      f'<span>{_money(r["net"])} · {r["closed"]} closed</span></div>')
+        spark = _spark_svg([v for _, v in curve[key]], color)
         cards.append(f'''<article class="tile c4 agent">
   <div class="row"><span class="name">{_esc(label)}</span><span class="state">{dot(hcls)} {_esc(htext)}</span></div>
   <div class="cap desc">{_esc(desc)}</div>
   <div class="num big {_cls(s["net"])}">{_arrow(s["net"])}{_money(s["net"])}</div>
   <div class="cap">{ret:+.1%} on {_money(capital[key], False)}</div>
+  <div class="spark">{spark}</div>
   <dl><div><dt>Closed</dt><dd>{s["closed"]}</dd></div><div><dt>Win rate</dt><dd>{win}</dd></div>
   <div><dt>Open</dt><dd>{s["open"]}</dd></div><div><dt>Fees</dt><dd>{_money(s["fees"], False)}</dd></div></dl>{aside}
 </article>''')
@@ -430,7 +437,7 @@ def build_html(ledger, data_dir, config):
         cal_body = f'''<div class="calib"><div class="ring" role="img" aria-label="Actual hit rate {hit:.0%} vs average model {avg_model:.0%} over {bets} bets">
   {_ring_svg(hit, avg_model)}<div class="center"><div class="num">{hit:.0%}</div><div class="cap">hit vs {avg_model:.0%}</div></div></div>
   <div class="bins">{bins}<div class="cap">{bets} settled, {verdict}. Judge after 50+.</div></div></div>
-  <div class="legend"><span><i style="background:var(--model)"></i>Model said</span><span><i style="background:var(--ink)"></i>Actual hit rate</span></div>'''
+  <div class="legend"><span><i style="background:var(--model)"></i>Model said</span><span><i style="background:var(--accent)"></i>Actual hit rate</span></div>'''
     else:
         cal_body = '<p class="muted">Shows once bets settle. Aim for 50+ before judging.</p>'
 
