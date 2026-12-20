@@ -281,16 +281,114 @@ td{padding:8px 8px;border-top:1px solid var(--stroke);white-space:nowrap}tbody t
 .steps i.on{background:var(--accent);border-color:var(--accent)}
 .cities{display:grid;gap:11px}.city{display:grid;grid-template-columns:42px auto 1fr;gap:12px;align-items:center;font-size:13px}.city .state{text-align:right}
 .foot{margin-top:18px;font-size:11px;color:var(--ink-3)}
+.ripple{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none;display:block}
 @media (prefers-reduced-motion:reduce){.tile{transition:none}}
 """
 
-SCRIPT = """
+SCRIPT = r"""
 document.getElementById('q').addEventListener('input', function (e) {
   var q = e.target.value.trim().toLowerCase();
   document.querySelectorAll('table.filterable tbody tr').forEach(function (tr) {
     tr.style.display = !q || tr.textContent.toLowerCase().indexOf(q) >= 0 ? '' : 'none';
   });
 });
+
+// Water ripple on the sky background. A small height field is simulated on the CPU
+// and a WebGL shader uses it to bend the sky image, so the page text never moves.
+// Falls back to the plain CSS background when WebGL or motion is unavailable.
+(function () {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var m = getComputedStyle(document.documentElement).getPropertyValue('--sky').match(/url\(["']?(.*?)["']?\)\s*$/);
+  if (!m || !m[1]) return;
+  var canvas = document.createElement('canvas');
+  canvas.className = 'ripple';
+  canvas.setAttribute('aria-hidden', 'true');
+  var gl = canvas.getContext('webgl', { alpha: false, antialias: false });
+  if (!gl) return;
+  var CELL = 6, DAMP = 0.975, W = 0, H = 0, a, b, tex, field;
+  var vs = 'attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
+  var fs = 'precision mediump float;varying vec2 v;uniform sampler2D sky,hf;uniform vec2 px,scale,off;' +
+    'float h(vec2 q){return texture2D(hf,q).r*2.-1.;}' +
+    'void main(){vec2 q=vec2(v.x,1.-v.y);' +
+    'float dx=h(q+vec2(px.x,0.))-h(q-vec2(px.x,0.));float dy=h(q+vec2(0.,px.y))-h(q-vec2(0.,px.y));' +
+    'vec2 uv=(q+vec2(dx,dy)*.06)*scale+off;vec3 c=texture2D(sky,uv).rgb;' +
+    'c+=vec3(.75,1.,.95)*clamp(-dx-dy,0.,1.)*.35;gl_FragColor=vec4(c,1.);}';
+  function sh(type, src) { var o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); return o; }
+  var prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
+  gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  var loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  function mk(unit) {
+    var t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  }
+  var img = new Image(), imgW = 1, imgH = 1;
+  img.onload = function () {
+    imgW = img.width; imgH = img.height;
+    mk(0); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
+    tex = mk(1);
+    gl.uniform1i(gl.getUniformLocation(prog, 'sky'), 0); gl.uniform1i(gl.getUniformLocation(prog, 'hf'), 1);
+    document.body.insertBefore(canvas, document.body.firstChild);
+    resize(); draw();
+  };
+  img.src = m[1];
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr;
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    W = Math.ceil(innerWidth / CELL) + 2; H = Math.ceil(innerHeight / CELL) + 2;
+    a = new Float32Array(W * H); b = new Float32Array(W * H); field = new Uint8Array(W * H);
+    var ca = innerWidth / innerHeight, ia = imgW / imgH, sx = 1, sy = 1;
+    if (ca > ia) sy = ia / ca; else sx = ca / ia;  // cover, like background-size:cover
+    gl.uniform2f(gl.getUniformLocation(prog, 'scale'), sx, sy);
+    gl.uniform2f(gl.getUniformLocation(prog, 'off'), (1 - sx) / 2, (1 - sy) / 2);
+    gl.uniform2f(gl.getUniformLocation(prog, 'px'), 1 / W, 1 / H);
+    upload();
+  }
+  function upload() {
+    for (var i = 0; i < a.length; i++) field[i] = Math.max(0, Math.min(255, 128 + a[i] * 127));
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, W, H, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, field);
+  }
+  function draw() { gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+  var running = false, last = null;
+  function poke(x, y, strength) {
+    var cx = Math.round(x / CELL) + 1, cy = Math.round(y / CELL) + 1;
+    for (var j = -2; j <= 2; j++) for (var i = -2; i <= 2; i++) {
+      var xx = cx + i, yy = cy + j, d = i * i + j * j;
+      if (xx > 0 && yy > 0 && xx < W - 1 && yy < H - 1 && d <= 4) a[yy * W + xx] += strength * (1 - d / 5);
+    }
+    if (!running) { running = true; requestAnimationFrame(step); }
+  }
+  function step() {
+    var energy = 0;
+    for (var y = 1; y < H - 1; y++) for (var x = 1; x < W - 1; x++) {
+      var k = y * W + x;
+      var n = (a[k - 1] + a[k + 1] + a[k - W] + a[k + W]) / 2 - b[k];
+      n *= DAMP; b[k] = n; energy += n < 0 ? -n : n;
+    }
+    var t = a; a = b; b = t;
+    upload(); draw();
+    if (energy > 0.5) requestAnimationFrame(step); else running = false;
+  }
+  addEventListener('pointermove', function (e) {
+    var x = e.clientX, y = e.clientY;
+    if (last) {  // fill in fast moves so the wake is continuous
+      var dx = x - last[0], dy = y - last[1], steps = Math.min(8, Math.ceil(Math.hypot(dx, dy) / (CELL * 2)));
+      for (var s = 1; s <= steps; s++) poke(last[0] + dx * s / steps, last[1] + dy * s / steps, 0.35);
+    } else poke(x, y, 0.35);
+    last = [x, y];
+  }, { passive: true });
+  addEventListener('pointerleave', function () { last = null; });
+  addEventListener('pointerdown', function (e) { poke(e.clientX, e.clientY, 1.2); }, { passive: true });
+  addEventListener('resize', function () { resize(); draw(); });
+})();
 """
 
 
