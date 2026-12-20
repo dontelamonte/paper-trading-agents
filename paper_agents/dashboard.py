@@ -222,11 +222,11 @@ font-variant-numeric:tabular-nums;padding:36px 20px 56px;overflow-x:hidden}
 background:linear-gradient(160deg,var(--shell-from),var(--shell-to));backdrop-filter:blur(6px) saturate(120%);-webkit-backdrop-filter:blur(6px) saturate(120%);
 border:1px solid var(--stroke);border-top-color:var(--stroke-strong);box-shadow:0 30px 60px -20px rgba(8,52,49,.55),0 8px 20px rgba(8,52,49,.18);overflow:hidden}
 .top{display:flex;align-items:center;gap:16px;padding-bottom:16px;margin-bottom:18px;border-bottom:1px solid var(--stroke)}
-h1{margin:0;font:400 17px/1 var(--serif);text-transform:uppercase;letter-spacing:.14em;white-space:nowrap}
+h1{margin:0;font:400 16px/1 var(--font);text-transform:uppercase;letter-spacing:.16em;white-space:nowrap}
 .search{flex:1;max-width:340px;margin:0 auto;display:flex;align-items:center;gap:10px;height:32px;padding:0 12px;border-radius:999px;background:var(--glass-sunken);border:1px solid var(--stroke)}
 .search input{all:unset;flex:1;font-size:13px;color:var(--ink)}.search input::placeholder{color:var(--ink-3)}
 .live{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:var(--glow)}
-.badge{font:400 11px/1 var(--serif);text-transform:uppercase;letter-spacing:.18em;padding:5px 10px;border-radius:999px;border:1px solid var(--stroke-strong);color:var(--ink-2);white-space:nowrap}
+.badge{font:400 10.5px/1 var(--font);text-transform:uppercase;letter-spacing:.18em;padding:5px 10px;border-radius:999px;border:1px solid var(--stroke-strong);color:var(--ink-2);white-space:nowrap}
 .meta{font-size:11px;color:var(--ink-3);white-space:nowrap}
 .iconbtn{all:unset;cursor:pointer;width:32px;height:32px;display:grid;place-items:center;border-radius:10px;color:var(--ink-2)}
 .iconbtn:hover,.iconbtn:focus-visible{background:var(--glass-strong);color:var(--ink)}
@@ -238,8 +238,8 @@ h1{margin:0;font:400 17px/1 var(--serif);text-transform:uppercase;letter-spacing
 .tile{position:relative;padding:var(--pad);border-radius:var(--r-tile);background:var(--glass);border:1px solid var(--stroke);
 backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:background .15s ease;min-width:0}
 .tile:hover{background:var(--glass-strong)}
-.tile h2{margin:0 0 12px;font:400 15px/1.2 var(--serif);letter-spacing:.02em;color:var(--ink-2);display:flex;justify-content:space-between;align-items:center;gap:8px}
-.tile h2 small{font-size:12px;color:var(--ink-3);font-weight:400}
+.tile h2{margin:0 0 12px;font:400 15px/1.2 var(--font);letter-spacing:0;color:var(--ink-2);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tile h2 small{font:italic 400 13px/1.2 var(--serif);letter-spacing:.01em;color:var(--ink-3)}
 .muted{color:var(--ink-3);margin:0}.cap{font-size:11px;color:var(--ink-3)}.label{font-size:12px;color:var(--ink-2);margin-bottom:2px}
 .num{font-weight:400;line-height:1.1}.hero-num{font-size:44px;color:var(--accent)}.hero-num.gain{color:var(--accent)}.hero-num.loss{color:var(--loss)}.big{font-size:28px}
 .gain{color:var(--gain)}.loss{color:var(--loss)}.arrow{font-size:.55em;vertical-align:.35em;margin-right:4px}
@@ -257,8 +257,8 @@ backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:backgroun
 .dot.ok{background:var(--accent);box-shadow:var(--glow)}.dot.warn{border:1.5px solid var(--ring)}
 .dot.bad{border:1.5px solid var(--ring);background:repeating-linear-gradient(45deg,var(--ring) 0 1.5px,transparent 1.5px 3.5px)}
 .state{font-size:11px;color:var(--ink-3);white-space:nowrap}
-.agent .row{display:flex;justify-content:space-between;align-items:center;gap:8px}.agent .name{font:400 17px/1.2 var(--serif);letter-spacing:.02em}
-.agent{align-self:stretch}.agent .desc{margin:2px 0 12px}.agent.test{border-style:dashed}
+.agent .row{display:flex;justify-content:space-between;align-items:center;gap:8px}.agent .name{font:400 17px/1.2 var(--font);letter-spacing:0}
+.agent{align-self:stretch}.agent .desc{margin:2px 0 12px;font:italic 400 13.5px/1.3 var(--serif);letter-spacing:.01em}.agent.test{border-style:dashed}
 .agent dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:14px 0 0}
 .agent dt{font-size:12px;color:var(--ink-3)}.agent dd{margin:0;font-size:15px}
 .agent .spark{height:42px;margin-top:10px}.agent .spark svg{width:100%;height:42px;display:block}
@@ -620,12 +620,14 @@ def _font_faces():
     page needs no font downloads. Both are open licensed (OFL and Apache 2.0)."""
     import base64
     out = []
-    for family, fname, weight in (("Spartan", "spartan.woff2", "100 900"), ("Tinos", "tinos-400.woff2", "400")):
+    for family, fname, weight, style in (("Spartan", "spartan.woff2", "100 900", "normal"),
+                                         ("Tinos", "tinos-400.woff2", "400", "normal"),
+                                         ("Tinos", "tinos-400i.woff2", "400", "italic")):
         path = os.path.join(os.path.dirname(__file__), "assets", fname)
         if os.path.exists(path):
             with open(path, "rb") as fh:
                 data = base64.b64encode(fh.read()).decode()
-            out.append(f"@font-face{{font-family:'{family}';font-weight:{weight};font-display:swap;"
+            out.append(f"@font-face{{font-family:'{family}';font-weight:{weight};font-style:{style};font-display:swap;"
                        f"src:url(data:font/woff2;base64,{data}) format('woff2')}}")
     return "".join(out)
 
