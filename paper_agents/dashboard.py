@@ -214,9 +214,9 @@ CSS = """
 --ink:#effffc;--ink-2:rgba(239,255,252,.78);--ink-3:rgba(239,255,252,.72);
 --accent:#5fe8d6;--teal-400:#34cfc0;--glow:none;--gain:#86f3e2;--loss:#ffb4a2;--model:rgba(239,255,252,.38);--ring:#d9fff8;
 --r-shell:22px;--r-tile:14px;--gap:14px;--pad:18px;
---font:"Jost","Futura","Century Gothic",-apple-system,BlinkMacSystemFont,sans-serif;--serif:"Tinos","Times New Roman",Times,serif}
+--font:"Spartan","Futura","Century Gothic",-apple-system,BlinkMacSystemFont,sans-serif;--serif:"Tinos","Times New Roman",Times,serif}
 *{box-sizing:border-box}html{min-height:100%;background:#2f6f69 var(--sky) center/cover fixed no-repeat}
-body{margin:0;font:400 14px/1.45 var(--font);color:var(--ink);text-shadow:0 1px 3px rgba(6,40,38,.6);
+body{margin:0;font:400 14px/1.45 var(--font);letter-spacing:-.01em;color:var(--ink);text-shadow:0 1px 3px rgba(6,40,38,.6);
 font-variant-numeric:tabular-nums;padding:36px 20px 56px;overflow-x:hidden}
 .shell{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:22px 24px 24px;border-radius:var(--r-shell);
 background:linear-gradient(160deg,var(--shell-from),var(--shell-to));backdrop-filter:blur(6px) saturate(120%);-webkit-backdrop-filter:blur(6px) saturate(120%);
@@ -616,11 +616,11 @@ def build_html(ledger, data_dir, config):
 
 
 def _font_faces():
-    """Jost (open stand-in for Utari) and Tinos (Times style serif), embedded so the
+    """Spartan (closest open match to Utari: same geometric single-story a, hooked t and stem weight) and Tinos (Times style serif), embedded so the
     page needs no font downloads. Both are open licensed (OFL and Apache 2.0)."""
     import base64
     out = []
-    for family, fname, weight in (("Jost", "jost.woff2", "100 900"), ("Tinos", "tinos-400.woff2", "400")):
+    for family, fname, weight in (("Spartan", "spartan.woff2", "100 900"), ("Tinos", "tinos-400.woff2", "400")):
         path = os.path.join(os.path.dirname(__file__), "assets", fname)
         if os.path.exists(path):
             with open(path, "rb") as fh:
