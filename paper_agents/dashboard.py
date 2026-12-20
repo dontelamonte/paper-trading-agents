@@ -189,21 +189,21 @@ def _tile(title, body, span, note=""):
 
 CSS = """
 :root{--bg-top:#cdeee9;--bg-bottom:#8fcfc7;--blob-1:#5fd6c8;--blob-2:#2f8f86;--blob-3:#b8f3ea;
---shell-from:rgba(46,128,121,.82);--shell-to:rgba(20,74,70,.9);--glass:rgba(255,255,255,.07);--glass-strong:rgba(255,255,255,.12);
---glass-sunken:rgba(6,40,38,.28);--stroke:rgba(210,255,248,.22);--stroke-strong:rgba(210,255,248,.38);
+--shell-from:rgba(46,128,121,.34);--shell-to:rgba(20,74,70,.46);--glass:rgba(255,255,255,.05);--glass-strong:rgba(255,255,255,.1);
+--glass-sunken:rgba(6,40,38,.22);--stroke:rgba(210,255,248,.22);--stroke-strong:rgba(210,255,248,.38);
 --ink:#effffc;--ink-2:rgba(239,255,252,.78);--ink-3:rgba(239,255,252,.6);
 --accent:#5fe8d6;--teal-400:#34cfc0;--glow:0 0 12px rgba(95,232,214,.55);--gain:#86f3e2;--loss:#a9c6c2;--model:rgba(185,251,239,.45);--ring:#d9fff8;
 --r-shell:22px;--r-tile:14px;--gap:14px;--pad:18px;
 --font:"Inter","SF Pro Display",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-*{box-sizing:border-box}html{min-height:100%;background:linear-gradient(180deg,var(--bg-top),var(--bg-bottom))}
-body{margin:0;font:400 14px/1.45 var(--font);color:var(--ink);
+*{box-sizing:border-box}html{min-height:100%;background:#2f6f69 var(--sky) center/cover fixed no-repeat}
+body{margin:0;font:400 14px/1.45 var(--font);color:var(--ink);text-shadow:0 1px 2px rgba(6,40,38,.35);
 font-variant-numeric:tabular-nums;padding:36px 20px 56px;overflow-x:hidden}
 .blobs{position:fixed;inset:0;pointer-events:none;z-index:0}.blobs i{position:absolute;border-radius:50%;filter:blur(70px);opacity:.75}
 .blobs i:nth-child(1){width:520px;height:420px;left:8%;top:12%;background:var(--blob-1)}
 .blobs i:nth-child(2){width:600px;height:520px;right:4%;top:40%;background:var(--blob-2)}
 .blobs i:nth-child(3){width:380px;height:320px;left:40%;top:-6%;background:var(--blob-3)}
 .shell{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:22px 24px 24px;border-radius:var(--r-shell);
-background:linear-gradient(160deg,var(--shell-from),var(--shell-to));backdrop-filter:blur(28px) saturate(140%);-webkit-backdrop-filter:blur(28px) saturate(140%);
+background:linear-gradient(160deg,var(--shell-from),var(--shell-to));backdrop-filter:blur(14px) saturate(130%);-webkit-backdrop-filter:blur(14px) saturate(130%);
 border:1px solid var(--stroke);border-top-color:var(--stroke-strong);box-shadow:0 30px 60px -20px rgba(8,52,49,.55),0 8px 20px rgba(8,52,49,.18);overflow:hidden}
 .shell::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
 background:linear-gradient(115deg,rgba(255,255,255,0) 52%,rgba(255,255,255,.09) 52.2%,rgba(255,255,255,.02) 78%)}
@@ -483,8 +483,7 @@ def build_html(ledger, data_dir, config):
     return f'''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="refresh" content="300"><title>Paper trading dashboard</title>
-<style>{CSS}</style></head><body>
-<div class="blobs" aria-hidden="true"><i></i><i></i><i></i></div>
+<style>:root{{--sky:url("{_sky_url()}")}}{CSS}</style></head><body>
 <main class="shell">
 <header class="top"><h1>Paper trading dashboard</h1>
  <label class="search"><span class="live" aria-hidden="true"></span><input id="q" type="search" placeholder="Filter tables by market, agent or date" aria-label="Filter tables"></label>
@@ -495,6 +494,16 @@ def build_html(ledger, data_dir, config):
 <section class="grid">{tiles}</section>
 <p class="foot">Built from data/ledger.csv. The BTC ratchet test is excluded from the totals; it runs only to compare exit rules.</p>
 </main><script>{SCRIPT}</script></body></html>'''
+
+
+def _sky_url():
+    """Background image, embedded so the page works when opened straight from disk."""
+    import base64
+    path = os.path.join(os.path.dirname(__file__), "assets", "sky.jpg")
+    if not os.path.exists(path):
+        return ""
+    with open(path, "rb") as fh:
+        return "data:image/jpeg;base64," + base64.b64encode(fh.read()).decode()
 
 
 def write_dashboard(ledger, data_dir, config):
