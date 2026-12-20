@@ -22,7 +22,7 @@ def test_publish_sends_production_deploy(tmp_path, monkeypatch):
         text = "{}"
 
         def json(self):
-            return {"url": "p-abc123.vercel.app", "alias": ["p-lyart.vercel.app", "p-team.vercel.app"]}
+            return {"url": "p-abc123.vercel.app", "alias": ["p-lyart.vercel.app", "p-donte-projects.vercel.app"]}
 
     def fake_post(url, params=None, json=None, timeout=None, headers=None):
         sent.update(url=url, params=params, body=json, headers=headers)
