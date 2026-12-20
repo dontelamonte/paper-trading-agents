@@ -106,6 +106,6 @@ Font stack: Inter, then SF Pro, then system sans. `font-variant-numeric: tabular
 
 Hover lifts a tile to `--glass-strong` over 150ms. Lines draw in once on load (600ms). Everything respects `prefers-reduced-motion`.
 
-## 8. Porting to the real dashboard
+## 8. In the real dashboard
 
-The prototype mirrors the sections `paper_agents/dashboard.py` already renders, so porting means swapping the `<style>` block for these tokens and wrapping each section in a tile. The page stays a single static file with no external requests.
+`paper_agents/dashboard.py` now renders this design with the tokens inlined, so `data/dashboard.html` stays a single static file with no external requests. The search pill filters the tables on the page, and the reload button refreshes it. The prototype here keeps sample data for design work.
