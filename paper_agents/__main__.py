@@ -26,6 +26,7 @@ def main(argv=None):
     ap.add_argument("command", choices=["weather", "btc", "data-release", "summary", "export", "inspect", "dashboard",
                                         "calibrate", "check-cities"])
     ap.add_argument("--no-open", action="store_true", help="dashboard: write the file without opening a browser")
+    ap.add_argument("--publish", action="store_true", help="dashboard: also upload it to Vercel")
     ap.add_argument("ticker", nargs="?", help="market ticker for inspect")
     ap.add_argument("--config", default="config.json")
     ap.add_argument("--data-dir", default="data")
@@ -75,6 +76,9 @@ def main(argv=None):
             from .dashboard import write_dashboard
             path = write_dashboard(ledger, args.data_dir, config)
             print(f"dashboard written to {path}")
+            if args.publish:
+                from .publish import publish
+                print(f"published to {publish(path, config)}")
             if not args.no_open:
                 import webbrowser
                 webbrowser.open("file://" + os.path.abspath(path))

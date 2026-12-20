@@ -48,5 +48,7 @@
       }
     ]
   },
-  "data_release_risk": {"account_size": 1000, "max_stake": 25, "max_open_pct": 0.15, "max_open_per_group": 100, "daily_loss_stop_pct": 0.02}
+  "data_release_risk": {"account_size": 1000, "max_stake": 25, "max_open_pct": 0.15, "max_open_per_group": 100, "daily_loss_stop_pct": 0.02},
+
+  "vercel": {"token": "", "project": "paper-trading-dashboard", "team_id": "team_RvWSm0ehUxsw8fQHN0pfALq3"}
 }

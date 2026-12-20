@@ -83,3 +83,7 @@ This builds `data/dashboard.html` from your trade log and opens it in your brows
 ```
 */30 * * * * cd ~/paper-trading-agents && .venv/bin/python -m paper_agents dashboard --no-open
 ```
+
+## Public dashboard on Vercel
+
+`python -m paper_agents dashboard --no-open --publish` builds the page and uploads it to the Vercel project `paper-trading-dashboard` as a public production site. It needs a Vercel token in `config.json` under `"vercel"` (create one at vercel.com/account/settings/tokens). config.json is git-ignored, so the token stays on your Mac. Add `--publish` to the dashboard line in your schedule to keep the public page current.
