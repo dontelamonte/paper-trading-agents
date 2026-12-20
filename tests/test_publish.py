@@ -21,6 +21,9 @@ def test_publish_sends_production_deploy(tmp_path, monkeypatch):
         status_code = 200
         text = "{}"
 
+        def json(self):
+            return {"url": "p-abc123.vercel.app", "alias": ["p-lyart.vercel.app", "p-team.vercel.app"]}
+
     def fake_post(url, params=None, json=None, timeout=None, headers=None):
         sent.update(url=url, params=params, body=json, headers=headers)
         return Resp()
@@ -28,6 +31,6 @@ def test_publish_sends_production_deploy(tmp_path, monkeypatch):
     f = tmp_path / "d.html"
     f.write_text("<html>hi</html>")
     url = pub.publish(str(f), {"vercel": {"token": "t", "project": "p", "team_id": "team_x"}})
-    assert url == "https://p.vercel.app"
+    assert url == "https://p-lyart.vercel.app"
     assert sent["body"]["target"] == "production" and sent["body"]["files"][0]["file"] == "index.html"
     assert sent["params"] == {"teamId": "team_x"} and sent["headers"]["Authorization"] == "Bearer t"

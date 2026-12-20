@@ -34,4 +34,12 @@ def publish(html_path, config):
         raise DataError(f"Vercel upload failed: {exc}")
     if resp.status_code >= 300:
         raise DataError(f"Vercel upload failed ({resp.status_code}): {resp.text[:300]}")
-    return f"https://{project}.vercel.app"
+    # The short name.vercel.app address may belong to someone else, so report the
+    # project's own production domain (or the one set in config).
+    if vc.get("url"):
+        return vc["url"]
+    info = resp.json() if resp.text else {}
+    aliases = [a for a in info.get("alias") or [] if not a.startswith(project + "-git-")]
+    if aliases:
+        return "https://" + sorted(aliases, key=len)[0]
+    return "https://" + info.get("url", f"{project}.vercel.app")
