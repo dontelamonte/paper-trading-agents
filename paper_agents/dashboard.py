@@ -214,7 +214,7 @@ CSS = """
 --ink:#effffc;--ink-2:rgba(239,255,252,.78);--ink-3:rgba(239,255,252,.72);
 --accent:#5fe8d6;--teal-400:#34cfc0;--glow:none;--gain:#86f3e2;--loss:#ffb4a2;--model:rgba(239,255,252,.38);--ring:#d9fff8;
 --r-shell:22px;--r-tile:14px;--gap:14px;--pad:18px;
---font:"Inter","SF Pro Display",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+--font:"Jost","Futura","Century Gothic",-apple-system,BlinkMacSystemFont,sans-serif;--serif:"Tinos","Times New Roman",Times,serif}
 *{box-sizing:border-box}html{min-height:100%;background:#2f6f69 var(--sky) center/cover fixed no-repeat}
 body{margin:0;font:400 14px/1.45 var(--font);color:var(--ink);text-shadow:0 1px 3px rgba(6,40,38,.6);
 font-variant-numeric:tabular-nums;padding:36px 20px 56px;overflow-x:hidden}
@@ -222,11 +222,11 @@ font-variant-numeric:tabular-nums;padding:36px 20px 56px;overflow-x:hidden}
 background:linear-gradient(160deg,var(--shell-from),var(--shell-to));backdrop-filter:blur(6px) saturate(120%);-webkit-backdrop-filter:blur(6px) saturate(120%);
 border:1px solid var(--stroke);border-top-color:var(--stroke-strong);box-shadow:0 30px 60px -20px rgba(8,52,49,.55),0 8px 20px rgba(8,52,49,.18);overflow:hidden}
 .top{display:flex;align-items:center;gap:16px;padding-bottom:16px;margin-bottom:18px;border-bottom:1px solid var(--stroke)}
-h1{margin:0;font-size:19px;font-weight:500;white-space:nowrap}
+h1{margin:0;font:400 17px/1 var(--serif);text-transform:uppercase;letter-spacing:.14em;white-space:nowrap}
 .search{flex:1;max-width:340px;margin:0 auto;display:flex;align-items:center;gap:10px;height:32px;padding:0 12px;border-radius:999px;background:var(--glass-sunken);border:1px solid var(--stroke)}
 .search input{all:unset;flex:1;font-size:13px;color:var(--ink)}.search input::placeholder{color:var(--ink-3)}
 .live{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:var(--glow)}
-.badge{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--stroke-strong);color:var(--ink-2);white-space:nowrap}
+.badge{font:400 11px/1 var(--serif);text-transform:uppercase;letter-spacing:.18em;padding:5px 10px;border-radius:999px;border:1px solid var(--stroke-strong);color:var(--ink-2);white-space:nowrap}
 .meta{font-size:11px;color:var(--ink-3);white-space:nowrap}
 .iconbtn{all:unset;cursor:pointer;width:32px;height:32px;display:grid;place-items:center;border-radius:10px;color:var(--ink-2)}
 .iconbtn:hover,.iconbtn:focus-visible{background:var(--glass-strong);color:var(--ink)}
@@ -238,7 +238,7 @@ h1{margin:0;font-size:19px;font-weight:500;white-space:nowrap}
 .tile{position:relative;padding:var(--pad);border-radius:var(--r-tile);background:var(--glass);border:1px solid var(--stroke);
 backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:background .15s ease;min-width:0}
 .tile:hover{background:var(--glass-strong)}
-.tile h2{margin:0 0 12px;font-size:13px;font-weight:500;color:var(--ink-2);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tile h2{margin:0 0 12px;font:400 15px/1.2 var(--serif);letter-spacing:.02em;color:var(--ink-2);display:flex;justify-content:space-between;align-items:center;gap:8px}
 .tile h2 small{font-size:12px;color:var(--ink-3);font-weight:400}
 .muted{color:var(--ink-3);margin:0}.cap{font-size:11px;color:var(--ink-3)}.label{font-size:12px;color:var(--ink-2);margin-bottom:2px}
 .num{font-weight:400;line-height:1.1}.hero-num{font-size:44px;color:var(--accent)}.hero-num.gain{color:var(--accent)}.hero-num.loss{color:var(--loss)}.big{font-size:28px}
@@ -257,7 +257,7 @@ backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:backgroun
 .dot.ok{background:var(--accent);box-shadow:var(--glow)}.dot.warn{border:1.5px solid var(--ring)}
 .dot.bad{border:1.5px solid var(--ring);background:repeating-linear-gradient(45deg,var(--ring) 0 1.5px,transparent 1.5px 3.5px)}
 .state{font-size:11px;color:var(--ink-3);white-space:nowrap}
-.agent .row{display:flex;justify-content:space-between;align-items:center;gap:8px}.agent .name{font-size:15px;font-weight:500}
+.agent .row{display:flex;justify-content:space-between;align-items:center;gap:8px}.agent .name{font:400 17px/1.2 var(--serif);letter-spacing:.02em}
 .agent{align-self:stretch}.agent .desc{margin:2px 0 12px}.agent.test{border-style:dashed}
 .agent dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:14px 0 0}
 .agent dt{font-size:12px;color:var(--ink-3)}.agent dd{margin:0;font-size:15px}
@@ -602,7 +602,7 @@ def build_html(ledger, data_dir, config):
     return f'''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="refresh" content="300"><title>Paper trading dashboard</title>
-<style>:root{{--sky:url("{_sky_url()}")}}{CSS}</style></head><body>
+<style>{_font_faces()}:root{{--sky:url("{_sky_url()}")}}{CSS}</style></head><body>
 <main class="shell">
 <header class="top"><h1>Paper trading dashboard</h1>
  <label class="search"><input id="q" type="search" placeholder="Filter" aria-label="Filter tables by market, agent or date"></label>
@@ -613,6 +613,21 @@ def build_html(ledger, data_dir, config):
 <section class="grid">{tiles}</section>
 <p class="foot">Built from data/ledger.csv</p>
 </main><script>{SCRIPT}</script></body></html>'''
+
+
+def _font_faces():
+    """Jost (open stand-in for Utari) and Tinos (Times style serif), embedded so the
+    page needs no font downloads. Both are open licensed (OFL and Apache 2.0)."""
+    import base64
+    out = []
+    for family, fname, weight in (("Jost", "jost.woff2", "100 900"), ("Tinos", "tinos-400.woff2", "400")):
+        path = os.path.join(os.path.dirname(__file__), "assets", fname)
+        if os.path.exists(path):
+            with open(path, "rb") as fh:
+                data = base64.b64encode(fh.read()).decode()
+            out.append(f"@font-face{{font-family:'{family}';font-weight:{weight};font-display:swap;"
+                       f"src:url(data:font/woff2;base64,{data}) format('woff2')}}")
+    return "".join(out)
 
 
 def _sky_url():
