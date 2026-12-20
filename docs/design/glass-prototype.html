@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper Agents · Glass prototype</title>
+<link rel="stylesheet" href="glass-tokens.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  font:var(--fw-regular) var(--fs-body)/1.45 var(--font);color:var(--ink);
+  background:linear-gradient(180deg,var(--bg-top),var(--bg-bottom));
+  font-variant-numeric:tabular-nums;padding:40px 24px 60px;position:relative;overflow-x:hidden;
+}
+.blobs{position:fixed;inset:0;pointer-events:none;z-index:0}
+.blobs i{position:absolute;border-radius:50%;filter:blur(70px);opacity:.75}
+.blobs i:nth-child(1){width:520px;height:420px;left:8%;top:12%;background:var(--blob-1)}
+.blobs i:nth-child(2){width:600px;height:520px;right:4%;top:40%;background:var(--blob-2)}
+.blobs i:nth-child(3){width:380px;height:320px;left:40%;top:-6%;background:var(--blob-3)}
+
+.shell{
+  position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:22px 24px 26px;
+  border-radius:var(--r-shell);
+  background:linear-gradient(160deg,var(--shell-from),var(--shell-to));
+  backdrop-filter:blur(var(--blur-shell)) saturate(140%);-webkit-backdrop-filter:blur(var(--blur-shell)) saturate(140%);
+  border:1px solid var(--stroke);border-top-color:var(--stroke-strong);
+  box-shadow:var(--shadow-shell);overflow:hidden;
+}
+.shell::after{content:"";position:absolute;inset:0;background:var(--sheen);pointer-events:none;border-radius:inherit}
+
+/* Top bar */
+.top{display:flex;align-items:center;gap:18px;padding-bottom:16px;margin-bottom:18px;border-bottom:1px solid var(--stroke)}
+.brand{font-size:19px;font-weight:var(--fw-medium);letter-spacing:.01em;white-space:nowrap}
+.brand span{color:var(--ink-3);font-weight:var(--fw-thin)}
+.search{flex:1;max-width:340px;margin:0 auto;display:flex;align-items:center;gap:10px;height:32px;padding:0 12px;
+  border-radius:var(--r-pill);background:var(--glass-sunken);border:1px solid var(--stroke)}
+.search input{all:unset;flex:1;font-size:13px;color:var(--ink)}
+.search input::placeholder{color:var(--ink-3)}
+.search .live{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:var(--glow)}
+.badge{font-size:var(--fs-caption);text-transform:uppercase;letter-spacing:var(--tracking-label);padding:3px 10px;border-radius:var(--r-pill);border:1px solid var(--stroke-strong);color:var(--ink-2);white-space:nowrap}
+.meta{font-size:var(--fs-caption);color:var(--ink-3);white-space:nowrap}
+.icons{display:flex;gap:6px}
+.icons button{all:unset;cursor:pointer;width:32px;height:32px;display:grid;place-items:center;border-radius:10px;color:var(--ink-2)}
+.icons button:hover,.icons button:focus-visible{background:var(--glass-strong);color:var(--ink)}
+.icons svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+
+/* Grid */
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:var(--gap)}
+.c3{grid-column:span 3}.c4{grid-column:span 4}.c6{grid-column:span 6}.c8{grid-column:span 8}.c12{grid-column:span 12}
+@media (max-width:980px){.c3{grid-column:span 6}.c4,.c6,.c8{grid-column:span 12}}
+@media (max-width:620px){.c3{grid-column:span 12}.top{flex-wrap:wrap}.search{order:5;max-width:none;flex-basis:100%}}
+
+.tile{position:relative;padding:var(--pad);border-radius:var(--r-tile);background:var(--glass);
+  border:1px solid var(--stroke);backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur));
+  transition:background .15s ease;min-width:0}
+.tile:hover{background:var(--glass-strong)}
+.tile h2{margin:0 0 12px;font-size:var(--fs-label);font-weight:var(--fw-medium);text-transform:uppercase;letter-spacing:var(--tracking-label);color:var(--ink-2);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tile h2 small{font-size:var(--fs-caption);text-transform:none;letter-spacing:0;color:var(--ink-3);font-weight:var(--fw-regular)}
+.label{font-size:var(--fs-label);color:var(--ink-2);margin-bottom:2px}
+.cap{font-size:var(--fs-caption);color:var(--ink-3)}
+.num{font-weight:var(--fw-thin);line-height:1.05;letter-spacing:-.01em}
+.hero-num{font-size:var(--fs-hero)}
+.big{font-size:var(--fs-big)}
+.gain{color:var(--gain)}.loss{color:var(--loss)}
+.arrow{font-size:.5em;vertical-align:.45em;margin-right:4px}
+
+/* Alert strip */
+.alert{display:flex;gap:12px;align-items:center;padding:10px 14px;margin-bottom:var(--gap);border-radius:var(--r-tile);border:1px dashed var(--stroke-strong);background:var(--glass-sunken);font-size:13px}
+.alert b{font-weight:var(--fw-medium)}
+
+/* Hero */
+.hero{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;align-items:end}
+.hero .sub{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:20px}
+.hero .sub .num{font-size:22px}
+.bar{height:4px;border-radius:4px;background:var(--glass-sunken);overflow:hidden;margin:10px 0 6px}
+.bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--teal-400),var(--accent));box-shadow:var(--glow)}
+.spark-hero svg{width:100%;height:110px;display:block}
+
+/* Health */
+.health{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.health li{display:grid;grid-template-columns:14px 1fr auto;gap:10px;align-items:center;font-size:13px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.dot.ok{background:var(--accent);box-shadow:var(--glow)}
+.dot.stale{border:1.5px solid var(--warn-ring);background:transparent}
+.dot.err{border:1.5px solid var(--warn-ring);background:repeating-linear-gradient(45deg,var(--warn-ring) 0 1.5px,transparent 1.5px 3.5px)}
+.state{font-size:var(--fs-caption);color:var(--ink-3)}
+
+/* Agent tiles */
+.agent .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.agent .name{font-size:15px;font-weight:var(--fw-medium)}
+.agent .desc{margin:2px 0 12px}
+.agent dl{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:14px 0 0}
+.agent dt{font-size:var(--fs-caption);color:var(--ink-3)}
+.agent dd{margin:0;font-size:15px;font-weight:var(--fw-thin)}
+.agent svg{width:100%;height:42px;display:block;margin-top:10px}
+.agent.test{border-style:dashed}
+
+/* Charts */
+svg text{font-family:var(--font);fill:var(--ink-3);font-size:11px}
+.chart svg{width:100%;height:auto;display:block}
+.line{fill:none;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round}
+.draw{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw .6s ease-out forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.draw{animation:none;stroke-dashoffset:0}.tile{transition:none}}
+
+/* Calibration */
+.calib{display:grid;grid-template-columns:120px 1fr;gap:16px;align-items:center}
+.ring{position:relative;width:120px;height:120px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .center{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring .center .num{font-size:26px}
+.bins{display:grid;gap:9px}
+.bin{display:grid;grid-template-columns:52px 1fr 48px;gap:8px;align-items:center;font-size:var(--fs-caption);color:var(--ink-2)}
+.pair{display:grid;gap:3px}
+.pair i{display:block;height:3px;border-radius:3px}
+.pair .m{background:rgba(185,251,239,.45)}
+.pair .a{background:var(--accent);box-shadow:var(--glow)}
+.legend{display:flex;gap:14px;margin-top:12px;font-size:var(--fs-caption);color:var(--ink-3)}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:3px;margin-right:6px;vertical-align:middle}
+
+/* Tables */
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:var(--fs-caption);font-weight:var(--fw-medium);text-transform:uppercase;letter-spacing:var(--tracking-label);color:var(--ink-3);padding:0 10px 8px;white-space:nowrap}
+td{padding:8px 10px;border-top:1px solid var(--stroke);white-space:nowrap}
+tbody tr:hover td{background:var(--glass-sunken)}
+td.r,th.r{text-align:right}
+.sw{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px}
+
+/* City stepper */
+.cities{display:grid;gap:11px}
+.city{display:grid;grid-template-columns:42px 1fr auto;gap:10px;align-items:center;font-size:13px}
+.steps{display:flex;gap:5px}
+.steps i{width:9px;height:9px;border-radius:50%;border:1px solid var(--stroke-strong)}
+.steps i.on{background:var(--accent);border-color:var(--accent);box-shadow:0 0 6px rgba(95,232,214,.5)}
+
+.foot{margin-top:18px;font-size:var(--fs-caption);color:var(--ink-3);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="blobs" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<main class="shell">
+  <header class="top">
+    <div class="brand">Paper Agents <span>Glass</span></div>
+    <label class="search"><span class="live" aria-hidden="true"></span><input type="search" placeholder="Search markets, tickers, trades" aria-label="Search"></label>
+    <span class="badge">Paper only</span>
+    <span class="meta" id="updated"></span>
+    <nav class="icons" aria-label="Actions">
+      <button title="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+      <button title="Export log" aria-label="Export log"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg></button>
+      <button title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg></button>
+    </nav>
+  </header>
+
+  <div class="alert" role="status"><span class="dot stale" aria-hidden="true"></span><span><b>Needs attention.</b> Data Release has not run in 31 hours.</span></div>
+
+  <section class="grid">
+    <!-- Hero -->
+    <article class="tile c8">
+      <h2>Net P&amp;L, 3 agents <small>since Dec 1</small></h2>
+      <div class="hero">
+        <div>
+          <div class="num hero-num gain" id="heroNet"></div>
+          <div class="cap" id="heroRet"></div>
+          <div class="sub">
+            <div><div class="label">Open exposure</div><div class="num" id="exp"></div>
+              <div class="bar" role="meter" aria-label="Open exposure vs 15% cap" aria-valuemin="0" aria-valuemax="100" id="expBar"><i></i></div>
+              <div class="cap" id="expCap"></div></div>
+            <div><div class="label">Fees paid</div><div class="num" id="fees"></div><div class="cap">Kalshi taker + spot</div></div>
+            <div><div class="label">Closed trades</div><div class="num" id="closed"></div><div class="cap" id="winAll"></div></div>
+          </div>
+        </div>
+        <div class="spark-hero" id="heroSpark"></div>
+      </div>
+    </article>
+
+    <!-- Health -->
+    <article class="tile c4">
+      <h2>Agent health <small>stale after 26h</small></h2>
+      <ul class="health" id="health"></ul>
+    </article>
+
+    <!-- Agents -->
+    <div class="c12 grid" id="agents" style="grid-column:span 12"></div>
+
+    <!-- Equity chart -->
+    <article class="tile c8 chart">
+      <h2>Cumulative net P&amp;L <small>by agent, daily close</small></h2>
+      <div id="equity"></div>
+    </article>
+
+    <!-- Calibration -->
+    <article class="tile c4">
+      <h2>Calibration <small>prediction bets</small></h2>
+      <div class="calib">
+        <div class="ring" id="ring"></div>
+        <div class="bins" id="bins"></div>
+      </div>
+      <div class="legend"><span><i style="background:rgba(185,251,239,.45)"></i>Model said</span><span><i style="background:var(--accent)"></i>Actual hit rate</span></div>
+    </article>
+
+    <!-- Open positions -->
+    <article class="tile c8">
+      <h2>Open positions <small id="openCount"></small></h2>
+      <div class="scroll"><table id="open"></table></div>
+    </article>
+
+    <!-- City calibration -->
+    <article class="tile c4">
+      <h2>Weather cities <small>bets after 7 checked days</small></h2>
+      <div class="cities" id="cities"></div>
+    </article>
+
+    <!-- Watch list -->
+    <article class="tile c6">
+      <h2>Weather watch list <small>model vs market gaps</small></h2>
+      <div class="scroll"><table id="watch"></table></div>
+    </article>
+
+    <!-- Recent -->
+    <article class="tile c6">
+      <h2>Recent closed trades</h2>
+      <div class="scroll"><table id="recent"></table></div>
+    </article>
+  </section>
+
+  <div class="foot"><span>Prototype with sample data. Built to mirror <code>python -m paper_agents dashboard</code>.</span><span>BTC ratchet test is excluded from totals.</span></div>
+</main>
+
+<script>
+/* ---------- Sample data (shaped like dashboard.py's inputs) ---------- */
+const AGENTS = [
+  {key:"weather", label:"Weather", desc:"Kalshi temperature brackets", color:"var(--teal-100)", cap:1000, health:"ok", age:2},
+  {key:"btc", label:"BTC Swing", desc:"Daily breakout, long or short", color:"var(--teal-300)", cap:1000, health:"ok", age:19},
+  {key:"release", label:"Data Release", desc:"CPI, jobs, Fed brackets", color:"var(--teal-400)", cap:1000, health:"stale", age:31},
+  {key:"ratchet", label:"BTC ratchet test", desc:"Exit rule comparison", color:"var(--teal-200)", cap:1000, health:"ok", age:19, dashed:true},
+];
+const days = Array.from({length:19}, (_, i) => `Dec ${i + 1}`);
+const curves = {
+  weather: [0,-4,-4,6,12,9,22,31,27,38,44,41,52,60,57,66,71,79,84.5],
+  btc:     [0,0,0,0,-11,-11,-11,18,18,18,26,26,9,9,9,34,34,41,41.2],
+  release: [0,0,0,0,0,0,8,8,8,-6,-6,-6,-6,14,14,14,14,14,14],
+  ratchet: [0,0,0,0,-9,-9,-9,12,12,12,22,22,15,15,15,29,29,36,36.8],
+};
+const stats = {
+  weather: {closed:23, wins:9,  open:4, openCost:61.40, fees:6.12},
+  btc:     {closed:4,  wins:3,  open:1, openCost:180.00, fees:2.85},
+  release: {closed:3,  wins:2,  open:2, openCost:34.00, fees:1.04},
+  ratchet: {closed:4,  wins:3,  open:1, openCost:180.00, fees:2.85},
+};
+const openPos = [
+  ["weather","NYC high 41 to 42°F","Long","0.14","40","$5.88","model 31% vs 0.14","Dec 19"],
+  ["weather","CHI high 28 to 29°F","Long","0.09","60","$5.64","model 22% vs 0.09","Dec 19"],
+  ["btc","BTC","Long","96,240.00","0.00187","$180.00","stop 92,810","Dec 16"],
+  ["release","CPI MoM 0.3%","Long","0.22","50","$11.30","model 41% vs 0.22","Dec 18"],
+  ["weather","MIA high 80 to 81°F","Long","0.18","30","$5.52","model 37% vs 0.18","Dec 18"],
+];
+const calib = [["0–10%",11,.06,.09],["10–20%",8,.15,.13],["20–35%",7,.27,.43],["35–50%",4,.41,.50]];
+const cities = [["NYC",7,"+1.2°F"],["CHI",7,"−0.8°F"],["MIA",7,"+0.4°F"],["AUS",5,""],["LAX",4,""],["DEN",3,""],["PHL",2,""]];
+const watch = [["Dec 20","KXHIGHDEN-26DEC20-B44","38%","0.12"],["Dec 19","KXHIGHAUS-26DEC19-B71","9%","0.31"],["Dec 19","KXHIGHNY-26DEC19-T36","44%","0.18"],["Dec 18","KXHIGHLAX-26DEC18-B68","27%","0.55"]];
+const recent = [
+  ["weather","NYC high 39 or below","Dec 18","Dec 19",+9.31],
+  ["btc","BTC","Dec 9","Dec 18",+7.20],
+  ["weather","CHI high 30 to 31°F","Dec 17","Dec 18",-2.48],
+  ["weather","MIA high 79 to 80°F","Dec 17","Dec 18",-1.75],
+  ["release","Jobs 150k to 175k","Dec 10","Dec 14",+20.18],
+];
+
+/* ---------- Helpers ---------- */
+const $ = id => document.getElementById(id);
+const byKey = Object.fromEntries(AGENTS.map(a => [a.key, a]));
+const money = (x, sign = true) => {
+  const s = "$" + Math.abs(x).toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2});
+  return sign ? (x > 0 ? "+" : x < 0 ? "−" : "") + s : s;
+};
+const tone = x => x > 0 ? "gain" : x < 0 ? "loss" : "";
+const arrow = x => x > 0 ? '<span class="arrow" aria-hidden="true">▲</span>' : x < 0 ? '<span class="arrow" aria-hidden="true">▼</span>' : "";
+const pct = (x, d = 1) => (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(d) + "%";
+const NS = "http://www.w3.org/2000/svg";
+
+function lineChart(series, {w = 760, h = 260, padL = 58, padR = 150, padT = 14, padB = 28, labels = true, grid = true, dots = true} = {}) {
+  const all = series.flatMap(s => s.values).concat(0);
+  let lo = Math.min(...all), hi = Math.max(...all);
+  if (hi - lo < 1) { hi += .5; lo -= .5; }
+  const span = hi - lo; hi += span * .08; lo -= span * .08;
+  const n = series[0].values.length, iw = w - padL - padR, ih = h - padT - padB;
+  const x = i => padL + i / (n - 1) * iw, y = v => padT + (hi - v) / (hi - lo) * ih;
+  let out = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${series.map(s => s.label + " " + money(s.values.at(-1))).join(", ")}">`;
+  if (grid) {
+    for (let i = 0; i < n; i += 3) out += `<line x1="${x(i)}" x2="${x(i)}" y1="${padT}" y2="${padT + ih}" stroke="rgba(210,255,248,.08)"/>`;
+    [lo + span * .08, (hi + lo) / 2, hi - span * .08].forEach(v => {
+      out += `<text x="${padL - 10}" y="${y(v) + 4}" text-anchor="end">${money(v)}</text>`;
+    });
+    out += `<line x1="${padL}" x2="${padL + iw}" y1="${y(0)}" y2="${y(0)}" stroke="rgba(239,255,252,.35)" stroke-dasharray="3 4"/>`;
+    out += `<text x="${padL}" y="${h - 6}">${days[0]}</text><text x="${padL + iw}" y="${h - 6}" text-anchor="end">${days[n - 1]}</text>`;
+  }
+  series.forEach(s => {
+    const d = s.values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+    const glow = s.glow ? ' filter="url(#glow)"' : "";
+    out += s.dashed ? `<path class="line" d="${d}" stroke="${s.color}" stroke-dasharray="5 5"${glow}/>`
+                  : `<path class="line draw" d="${d}" stroke="${s.color}"${glow} style="--len:2000"/>`;
+    if (dots) s.values.forEach((v, i) => {
+      if (i === n - 1 || s.values[i] !== s.values[i - 1]) out += `<circle cx="${x(i)}" cy="${y(v)}" r="${i === n - 1 ? 3.5 : 2.5}" fill="${s.color}"/>`;
+    });
+  });
+  if (labels) {
+    const ends = series.map(s => ({s, ly: y(s.values.at(-1)) + 4})).sort((a, b) => a.ly - b.ly);
+    ends.forEach((e, i) => { if (i && e.ly - ends[i - 1].ly < 15) e.ly = ends[i - 1].ly + 15; });
+    ends.forEach(({s, ly}) => out += `<text x="${x(n - 1) + 9}" y="${ly}" style="fill:${s.color};font-weight:500">${s.label} ${money(s.values.at(-1))}</text>`);
+  }
+  out += `<defs><filter id="glow" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs></svg>`;
+  return out;
+}
+
+function table(el, headers, rows, rightCols = []) {
+  el.innerHTML = `<thead><tr>${headers.map((h, i) => `<th class="${rightCols.includes(i) ? "r" : ""}">${h}</th>`).join("")}</tr></thead>
+  <tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td class="${rightCols.includes(i) ? "r" : ""}">${c}</td>`).join("")}</tr>`).join("")}</tbody>`;
+}
+const agentCell = k => `<span class="sw" style="background:${byKey[k].color}"></span>${byKey[k].label}`;
+
+/* ---------- Render ---------- */
+$("updated").textContent = "Updated " + new Date().toLocaleString("en-US", {weekday:"short", month:"short", day:"numeric", hour:"numeric", minute:"2-digit"});
+
+const core = ["weather", "btc", "release"];
+const net = core.reduce((t, k) => t + curves[k].at(-1), 0);
+const capTotal = core.reduce((t, k) => t + byKey[k].cap, 0);
+const openTotal = core.reduce((t, k) => t + stats[k].openCost, 0);
+const closedTotal = core.reduce((t, k) => t + stats[k].closed, 0);
+const winsTotal = core.reduce((t, k) => t + stats[k].wins, 0);
+$("heroNet").innerHTML = arrow(net) + money(net);
+$("heroNet").className = "num hero-num " + tone(net);
+$("heroRet").textContent = `${pct(net / capTotal, 2)} on ${money(capTotal, false)} paper capital`;
+$("exp").textContent = money(openTotal, false);
+const expUse = openTotal / (capTotal * .15);
+$("expBar").querySelector("i").style.width = Math.min(100, expUse * 100) + "%";
+$("expBar").setAttribute("aria-valuenow", Math.round(expUse * 100));
+$("expCap").textContent = `${Math.round(expUse * 100)}% of the ${money(capTotal * .15, false)} cap`;
+$("fees").textContent = money(core.reduce((t, k) => t + stats[k].fees, 0), false);
+$("closed").textContent = closedTotal;
+$("winAll").textContent = `${Math.round(winsTotal / closedTotal * 100)}% win rate`;
+
+const totalCurve = curves.weather.map((_, i) => core.reduce((t, k) => t + curves[k][i], 0));
+$("heroSpark").innerHTML = lineChart([{label:"Total", values:totalCurve, color:"var(--accent)", glow:true}],
+  {w:360, h:120, padL:4, padR:8, padT:8, padB:8, labels:false, grid:false});
+
+const stateText = {ok:"OK", stale:"Stale", err:"Error"};
+$("health").innerHTML = AGENTS.map(a => `<li><span class="dot ${a.health}" aria-hidden="true"></span>
+  <span>${a.label}</span><span class="state">${stateText[a.health]} · ${a.age}h ago</span></li>`).join("");
+
+$("agents").innerHTML = AGENTS.map(a => {
+  const s = stats[a.key], v = curves[a.key].at(-1);
+  return `<article class="tile c3 agent${a.dashed ? " test" : ""}">
+    <div class="row"><span class="name">${a.label}</span><span class="state"><span class="dot ${a.health}" aria-hidden="true"></span> ${stateText[a.health]}</span></div>
+    <div class="cap desc">${a.desc}</div>
+    <div class="num big ${tone(v)}">${arrow(v)}${money(v)}</div>
+    <div class="cap">${pct(v / a.cap)} on ${money(a.cap, false)}</div>
+    ${lineChart([{label:a.label, values:curves[a.key], color:a.color, dashed:a.dashed}], {w:240, h:42, padL:2, padR:4, padT:4, padB:4, labels:false, grid:false, dots:false})}
+    <dl><div><dt>Closed</dt><dd>${s.closed}</dd></div><div><dt>Win rate</dt><dd>${Math.round(s.wins / s.closed * 100)}%</dd></div><div><dt>Open</dt><dd>${s.open}</dd></div></dl>
+  </article>`;
+}).join("");
+
+$("equity").innerHTML = lineChart(AGENTS.map(a => ({label:a.label, values:curves[a.key], color:a.color, dashed:a.dashed, glow:a.key === "btc"})));
+
+const bets = calib.reduce((t, r) => t + r[1], 0);
+const avgModel = calib.reduce((t, r) => t + r[1] * r[2], 0) / bets;
+const hit = calib.reduce((t, r) => t + r[1] * r[3], 0) / bets;
+const C = 2 * Math.PI * 52, C2 = 2 * Math.PI * 42;
+$("ring").innerHTML = `<svg viewBox="0 0 120 120" aria-hidden="true">
+  <circle cx="60" cy="60" r="52" fill="none" stroke="var(--glass-sunken)" stroke-width="6"/>
+  <circle cx="60" cy="60" r="52" fill="none" stroke="var(--accent)" stroke-width="6" stroke-linecap="round" stroke-dasharray="${C * hit} ${C}" filter="drop-shadow(0 0 4px rgba(95,232,214,.6))"/>
+  <circle cx="60" cy="60" r="42" fill="none" stroke="var(--glass-sunken)" stroke-width="3"/>
+  <circle cx="60" cy="60" r="42" fill="none" stroke="rgba(185,251,239,.45)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${C2 * avgModel} ${C2}"/>
+  </svg><div class="center"><div class="num">${Math.round(hit * 100)}%</div><div class="cap">hit vs ${Math.round(avgModel * 100)}%</div></div>`;
+$("ring").setAttribute("role", "img");
+$("ring").setAttribute("aria-label", `Actual hit rate ${Math.round(hit * 100)}% vs average model ${Math.round(avgModel * 100)}% over ${bets} bets`);
+$("bins").innerHTML = calib.map(([bin, n, m, a]) => `<div class="bin"><span>${bin}</span>
+  <span class="pair"><i class="m" style="width:${m * 100 / .6}%"></i><i class="a" style="width:${a * 100 / .6}%"></i></span>
+  <span style="text-align:right;white-space:nowrap">${n} bets</span></div>`).join("") + `<div class="cap">${bets} settled. Judge after 50+.</div>`;
+
+$("openCount").textContent = `${openPos.length} positions`;
+table($("open"), ["Agent", "Asset / market", "Side", "Entry", "Qty", "Cost", "Edge or stop", "Opened"],
+  openPos.map(r => [agentCell(r[0]), ...r.slice(1)]), [3, 4, 5]);
+
+$("cities").innerHTML = cities.map(([c, d, b]) => `<div class="city"><span>${c}</span>
+  <span class="steps" aria-label="${d} of 7 days checked">${Array.from({length:7}, (_, i) => `<i class="${i < d ? "on" : ""}"></i>`).join("")}</span>
+  <span class="state">${d >= 7 ? "Betting · " + b : "Watching"}</span></div>`).join("");
+
+table($("watch"), ["Date", "Market", "Model", "Market price"], watch, [2, 3]);
+table($("recent"), ["Agent", "Market", "Opened", "Closed", "Net"],
+  recent.map(r => [agentCell(r[0]), r[1], r[2], r[3], `<span class="${tone(r[4])}">${r[4] > 0 ? "▲" : "▼"} ${money(r[4])}</span>`]), [4]);
+</script>
+</body>
+</html>
